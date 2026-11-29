@@ -9,11 +9,13 @@
 use App\Feeds\FeedPublisher;
 use App\Jobs\TranslateContent;
 use App\Jobs\TranslateInterface;
+use App\Models\AutopostItem;
 use App\Models\Comment;
 use App\Models\LoginLog;
 use App\Models\Moment;
 use App\Models\Post;
 use App\Support\Badges;
+use App\Support\NewsDigest;
 use App\Support\QueueBacklog;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
@@ -50,8 +52,14 @@ Schedule::command('model:prune', ['--model' => [LoginLog::class]])->daily();
 Schedule::command('model:prune', ['--model' => [Moment::class]])->hourly()->name('prune-moments')->withoutOverlapping(10);
 // Days since joining count towards a level: once a night every member's level is counted again.
 Schedule::call(fn () => Badges::refreshAll())->dailyAt('03:30')->name('badge-levels')->withoutOverlapping(30);
-// The club's authors: their sources are read every 20 minutes, and their posts go out one at a time over the day.
+// The club's authors: their sources are read every 20 minutes; each posts once or twice a week (every_days 7).
 Schedule::command('feeds:fetch')->cron('*/20 * * * *')->withoutOverlapping(15);
 // Posting is a few quick queries most rounds, so it runs inside the scheduler, not as a PHP process of its own
 // (`php artisan feeds:publish` does the same by hand).
 Schedule::call(fn () => app(FeedPublisher::class)->publishNext())->everyFiveMinutes()->name('feeds-publish')->withoutOverlapping(5);
+// The news of our site nofinfo.com: one evening digest of the day's main news (services.autopost.digest_at, 20:00
+// in Israel). Checked every five minutes from then till midnight, so a minute the host skipped does not lose the day.
+Schedule::call(fn () => NewsDigest::publishIfDue())->everyFiveMinutes()->timezone(config('feeds.timezone'))
+    ->between(config('services.autopost.digest_at', '20:00'), '23:59')->name('news-digest')->withoutOverlapping(10)
+    ->when(fn () => (bool) config('services.autopost.digest'));
+Schedule::command('model:prune', ['--model' => [AutopostItem::class]])->dailyAt('04:10')->name('prune-autopost-items');

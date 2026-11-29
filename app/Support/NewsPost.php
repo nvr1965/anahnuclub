@@ -27,8 +27,9 @@ class NewsPost
      * @param  array{title?: ?string, description?: ?string, image?: ?string}  $card
      * @param  ?string  $source  the name of the paper or channel the text comes from: written under it as
      *                           "— Ynet" and never translated, so the reader always sees whose text it is
+     * @param  bool  $withUrl  false when the text already carries the link (a digest): it is not written again under it
      */
-    public static function publish(User $user, string $text, ?string $url, array $card = [], int|string|null $groupId = null, ?string $locale = null, ?string $source = null): Post
+    public static function publish(User $user, string $text, ?string $url, array $card = [], int|string|null $groupId = null, ?string $locale = null, ?string $source = null, bool $withUrl = true): Post
     {
         if ($url && (! empty($card['title']) || ! empty($card['image']))) {
             LinkPreview::updateOrCreate(['url' => $url], [
@@ -43,10 +44,10 @@ class NewsPost
         if ($source !== null && trim($source) !== '') {
             $body .= '<br><br>— <span translate="no" class="notranslate">'.e(trim($source)).'</span>';
         }
-        if ($url) {
+        if ($url && $withUrl) {
             $body .= '<br><br>'.Html::fromPlainText($url);
         }
-        $text = trim($text).($url ? "\n\n".$url : '');
+        $text = trim($text).($url && $withUrl ? "\n\n".$url : '');
         $post = Post::create([
             'user_id' => $user->id,
             'group_id' => $groupId,

@@ -24,6 +24,9 @@ use Illuminate\Support\Facades\Log;
  */
 class FeedPublisher
 {
+    /** An excerpt shorter than this gets the headline above it in the post. */
+    public const SHORT_SUMMARY = 250;
+
     public function publishNext(): ?FeedItem
     {
         self::expire();
@@ -84,7 +87,7 @@ class FeedPublisher
     public function publish(FeedItem $item): FeedItem
     {
         $channel = $item->channel;
-        $text = trim($item->summary ?: $item->title ?: '');
+        $text = self::text($item);
         try {
             // The source is named under the text, untranslated (NewsPost), so its name stays "Ynet", not "performer Ynet".
             $post = NewsPost::publish($channel->user, $text, $item->url, [
@@ -101,6 +104,25 @@ class FeedPublisher
         $item->update(['status' => 'posted', 'post_id' => $post->id, 'posted_at' => now()]);
 
         return $item;
+    }
+
+    /**
+     * The post's text: the excerpt, with the headline above it when the excerpt is short (a feed's description is
+     * often a line or two, and a quarter of it is less), so a post says what happened in a few lines, not in one.
+     */
+    public static function text(FeedItem $item): string
+    {
+        $title = trim((string) $item->title);
+        $summary = trim((string) $item->summary);
+        if ($summary === '' || $title === '') {
+            return $summary ?: $title;
+        }
+        $head = mb_strtolower(mb_substr($title, 0, 40));
+        if (mb_strlen($summary) >= self::SHORT_SUMMARY || str_contains(mb_strtolower($summary), $head)) {
+            return $summary;
+        }
+
+        return $title."\n\n".$summary;
     }
 
     /**
@@ -149,12 +171,15 @@ class FeedPublisher
      * The author's number of posts today: its daily number, times feeds.frequency for news (the light topics,
      * feeds.light_groups, keep theirs), and half of it on a day the members write a lot themselves.
      * A part of a post is a post on some days: 2 × ⅔ is one post a day and two on every third day.
-     * An author that posts once in some days (every_days) has its number spread over them.
+     * An author that posts once or twice in some days (every_days) has its own count: periodLimitToday().
      */
     public static function limitToday(FeedChannel $channel, string $day, float $factor = 1): int
     {
         if ($channel->daily_limit <= 0) {
             return 0;
+        }
+        if ((int) $channel->every_days > 1) {
+            return self::periodLimitToday($channel, $day);
         }
         $light = in_array($channel->group?->slug, config('feeds.light_groups', []), true);
         $expected = $channel->limitFor($day) * $factor * ($light ? 1 : (float) config('feeds.frequency', 1)) / max(1, (int) $channel->every_days);
@@ -162,6 +187,51 @@ class FeedPublisher
         $part = $expected - $count;
 
         return $count + ($part > 1e-9 && (crc32('part#'.$day.'#'.$channel->id) % 1000) / 1000 < $part ? 1 : 0);
+    }
+
+    /**
+     * An author that posts once or twice in some days (every_days, a week for the club's authors): its numbers
+     * (daily_min…daily_limit) are its posts in the whole period, on days chosen afresh each period, so the posts
+     * of a week never come together and are not on the same weekdays every week. A day it could not post on
+     * (no news in its queue) is made up on the next day of the period. One post a day at most.
+     * The periods of a week start on Sunday, as the week in Israel.
+     */
+    public static function periodLimitToday(FeedChannel $channel, string $day): int
+    {
+        [$index, $offset, $start, $days] = self::period($channel, $day);
+        $due = count(array_filter($days, fn (int $d) => $d <= $offset));
+        if ($due === 0) {
+            return 0;
+        }
+        $from = config('feeds.window')[0];
+        $done = FeedItem::where('feed_channel_id', $channel->id)->whereNotNull('posted_at')
+            ->where('posted_at', '>=', Carbon::parse($start, $channel->tz())->setTime($from, 0)->utc())
+            ->where('posted_at', '<', Carbon::parse($day, $channel->tz())->setTime($from, 0)->utc())
+            ->count();
+
+        return $due > $done ? 1 : 0;
+    }
+
+    /**
+     * The author's period that holds the day: its number, the day's place in it (0 is its first day),
+     * the date of its first day, and the places of the days it posts on.
+     *
+     * @return array{int, int, string, list<int>}
+     */
+    public static function period(FeedChannel $channel, string $day): array
+    {
+        $every = max(1, (int) $channel->every_days);
+        // 1970-01-04 was a Sunday.
+        $since = (int) Carbon::parse('1970-01-04', 'UTC')->diffInDays(Carbon::parse($day, 'UTC'));
+        $index = intdiv($since, $every);
+        $offset = $since % $every;
+        $count = min($every, $channel->limitFor('period#'.$index));
+        $days = range(0, $every - 1);
+        usort($days, fn (int $a, int $b) => crc32('pday#'.$index.'#'.$channel->id.'#'.$a) <=> crc32('pday#'.$index.'#'.$channel->id.'#'.$b));
+        $days = array_slice($days, 0, $count);
+        sort($days);
+
+        return [$index, $offset, Carbon::parse($day, 'UTC')->subDays($offset)->toDateString(), $days];
     }
 
     /** The author's planned times today in its own time zone, as "HH:MM". @return list<string> */

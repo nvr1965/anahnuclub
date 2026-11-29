@@ -20,7 +20,7 @@ use SimpleXMLElement;
 class FeedReader
 {
     /** The excerpt we show: a short quote with the link, never the whole article. */
-    public const SUMMARY_LENGTH = 300;
+    public const SUMMARY_LENGTH = 500;
 
     /** And never more than this part of the source's own text (a quarter), however short the text. */
     public const SHARE = 0.25;

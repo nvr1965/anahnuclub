@@ -114,6 +114,11 @@ return [
         'token' => env('AUTOPOST_TOKEN', ''),
         'user' => env('AUTOPOST_USER_EMAIL'),
         'group' => env('AUTOPOST_GROUP_ID'),
+        // The news is not posted one by one: once a day, at this time by the club's clock (feeds.timezone),
+        // one post "Главное за день" with up to digest_size headlines and links. AUTOPOST_DIGEST=false posts each at once.
+        'digest' => (bool) env('AUTOPOST_DIGEST', true),
+        'digest_at' => env('AUTOPOST_DIGEST_AT', '20:00'),
+        'digest_size' => (int) env('AUTOPOST_DIGEST_SIZE', 10),
     ],
 
     'webrtc' => [

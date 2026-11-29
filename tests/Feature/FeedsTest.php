@@ -618,9 +618,53 @@ class FeedsTest extends TestCase
         $this->assertSame(180, $days->sum(fn ($d) => FeedPublisher::limitToday($jokes->fresh(), $d)));
         // One post a day becomes a post on about two days of three.
         $this->assertEqualsWithDelta(40, $days->sum(fn ($d) => FeedPublisher::limitToday($rare, $d)), 10);
-        // Spread over two days: one post in about three days.
-        $rarer = $this->author(['daily_limit' => 1, 'every_days' => 2]);
-        $this->assertEqualsWithDelta(20, $days->sum(fn ($d) => FeedPublisher::limitToday($rarer, $d)), 7);
+    }
+
+    public function test_an_author_of_a_week_posts_once_or_twice_a_week_on_changing_days()
+    {
+        config(['feeds.frequency' => 2 / 3]);
+        $channel = $this->author(['daily_min' => 1, 'daily_limit' => 2, 'every_days' => 7]);
+        // 2026-11-01 is a Sunday: 8 whole weeks.
+        $weeks = collect(range(0, 7))->map(fn ($w) => collect(range(0, 6))
+            ->map(fn ($d) => Carbon::parse('2026-11-01')->addDays($w * 7 + $d)->toDateString()));
+
+        $counts = $weeks->map(fn ($days) => count(FeedPublisher::period($channel, $days[0])[3]));
+        $this->assertSame([1, 2], $counts->unique()->sort()->values()->all());
+        // The same days all the week long, other days in other weeks.
+        $this->assertSame(FeedPublisher::period($channel, '2026-11-01')[3], FeedPublisher::period($channel, '2026-11-07')[3]);
+        $this->assertGreaterThan(1, $weeks->map(fn ($days) => implode(',', FeedPublisher::period($channel, $days[0])[3]))->unique()->count());
+
+        // Posting as planned: exactly the week's number, never two on one day; ⅔ and busy days do not cut it.
+        foreach ($weeks as $w => $days) {
+            $posted = 0;
+            foreach ($days as $day) {
+                $today = FeedPublisher::limitToday($channel, $day, 0.5);
+                $this->assertLessThanOrEqual(1, $today);
+                if ($today) {
+                    FeedItem::create(['feed_channel_id' => $channel->id, 'summary' => 'x', 'status' => 'posted',
+                        'posted_at' => Carbon::parse($day.' 12:00', 'Asia/Jerusalem')->utc()]);
+                    $posted++;
+                }
+            }
+            $this->assertSame($counts[$w], $posted);
+        }
+
+        // A day missed (nothing in the queue) is made up on the next one.
+        $week = FeedPublisher::period($channel, '2027-01-03');
+        $first = Carbon::parse($week[2])->addDays($week[3][0])->toDateString();
+        $next = Carbon::parse($first)->addDay()->toDateString();
+        if ($week[3][0] < 6) {
+            $this->assertSame(1, FeedPublisher::limitToday($channel, $next));
+        }
+    }
+
+    public function test_a_short_excerpt_gets_its_headline_above_it()
+    {
+        $short = new FeedItem(['title' => 'Новое метро в Ташкенте', 'summary' => 'Открыли станцию.']);
+        $this->assertSame("Новое метро в Ташкенте\n\nОткрыли станцию.", FeedPublisher::text($short));
+        $long = new FeedItem(['title' => 'Новое метро', 'summary' => str_repeat('Длинный текст новости. ', 15)]);
+        $this->assertSame(trim($long->summary), FeedPublisher::text($long));
+        $this->assertSame('Только заголовок', FeedPublisher::text(new FeedItem(['title' => 'Только заголовок'])));
     }
 
     public function test_a_youtube_channel_is_a_source()

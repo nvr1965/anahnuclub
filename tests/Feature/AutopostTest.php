@@ -12,7 +12,9 @@ use App\Models\Group;
 use App\Models\LinkPreview;
 use App\Models\Post;
 use App\Models\User;
+use App\Support\NewsDigest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class AutopostTest extends TestCase
@@ -27,7 +29,64 @@ class AutopostTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['services.autopost.token' => 'secret', 'services.autopost.user' => 'news@nofinfo.com']);
+        // Posting each news at once; the evening digest has its own tests below.
+        config(['services.autopost.token' => 'secret', 'services.autopost.user' => 'news@nofinfo.com', 'services.autopost.digest' => false]);
+    }
+
+    public function test_the_news_waits_for_one_evening_digest_of_the_day()
+    {
+        config(['services.autopost.digest' => true, 'services.autopost.digest_size' => 3]);
+        $bot = User::factory()->create(['email' => 'news@nofinfo.com', 'locale' => 'ru']);
+        Carbon::setTestNow(Carbon::parse('2026-11-29 09:00', 'Asia/Jerusalem'));
+
+        $this->send(['text' => 'Ракета упала в Ноф-ха-Галиль', 'url' => 'https://nofinfo.com/?id=1&lang=ru'])->assertStatus(202)->assertJsonPath('queued', true);
+        $this->send(['text' => 'Ракета упала в Ноф-ха-Галиль', 'url' => 'https://nofinfo.com/?id=1&lang=ru'])->assertJsonPath('duplicate', true);
+        $this->send(['text' => 'Новая школа открылась в городе', 'url' => 'https://nofinfo.com/?id=2&lang=ru',
+            'card_title' => 'Новая школа', 'card_image' => 'https://img.example.com/2.jpg'])->assertStatus(202);
+        $this->send(['text' => 'Дороги перекроют в пятницу', 'url' => 'https://nofinfo.com/?id=3&lang=ru'])->assertStatus(202);
+        $this->send(['text' => 'Концерт в парке вечером', 'url' => 'https://nofinfo.com/?id=4&lang=ru'])->assertStatus(202);
+        $this->assertSame(0, Post::count());
+
+        // Before eight in the evening nothing goes out.
+        Carbon::setTestNow(Carbon::parse('2026-11-29 19:55', 'Asia/Jerusalem'));
+        $this->assertSame([], NewsDigest::publishIfDue());
+
+        Carbon::setTestNow(Carbon::parse('2026-11-29 20:00', 'Asia/Jerusalem'));
+        $posts = NewsDigest::publishIfDue();
+        $this->assertCount(1, $posts);
+        $post = $posts[0]->fresh();
+        $this->assertSame($bot->id, $post->user_id);
+        $this->assertStringContainsString('Главное за день, 29 ноября', $post->body);
+        // The three newest; the one with a picture first, as the card under the post.
+        $this->assertSame('https://nofinfo.com/?id=2&lang=ru', $post->link_url);
+        $this->assertStringContainsString('Новая школа', $post->body);
+        $this->assertStringContainsString('Дороги перекроют', $post->body);
+        $this->assertStringContainsString('Концерт в парке', $post->body);
+        $this->assertStringNotContainsString('Ракета', $post->body);
+        $this->assertLessThan(mb_strpos($post->body, 'Дороги'), mb_strpos($post->body, 'Новая школа'));
+
+        // Once a day: later rounds of the evening post nothing more, the news of the night waits for tomorrow.
+        Carbon::setTestNow(Carbon::parse('2026-11-29 20:30', 'Asia/Jerusalem'));
+        $this->send(['text' => 'Поздняя новость', 'url' => 'https://nofinfo.com/?id=5&lang=ru'])->assertStatus(202);
+        $this->assertSame([], NewsDigest::publishIfDue());
+        Carbon::setTestNow(Carbon::parse('2026-11-30 20:05', 'Asia/Jerusalem'));
+        $this->assertCount(1, $next = NewsDigest::publishIfDue());
+        $this->assertStringContainsString('Поздняя новость', $next[0]->body);
+        $this->assertSame(2, Post::count());
+    }
+
+    public function test_a_digest_for_each_language_the_site_sends()
+    {
+        config(['services.autopost.digest' => true]);
+        User::factory()->create(['email' => 'news@nofinfo.com', 'locale' => 'ru']);
+        $this->send(['text' => 'Сегодня в городе открыли новый парк для детей и взрослых', 'url' => 'https://nofinfo.com/?id=1&lang=ru']);
+        $this->send(['text' => 'היום נפתח בעיר פארק חדש לילדים ולמבוגרים', 'url' => 'https://nofinfo.com/?id=1&lang=he']);
+
+        $posts = NewsDigest::publish();
+
+        $this->assertCount(2, $posts);
+        $this->assertEqualsCanonicalizing(['ru', 'he'], collect($posts)->pluck('locale')->all());
+        $this->assertStringContainsString('עיקרי היום', collect($posts)->firstWhere('locale', 'he')->body);
     }
 
     public function test_a_news_item_becomes_a_public_post_with_its_link()

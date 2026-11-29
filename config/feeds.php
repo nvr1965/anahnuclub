@@ -19,6 +19,7 @@ return [
     // and the least between two posts of one author.
     'site_gap' => [10, 25],
     'author_gap' => 90,
+    // Authors posting once or twice a week (every_days 7, as all the club's authors now) are not cut by this.
     // The authors' news is posted this much of their daily numbers (⅔: one and a half times less often);
     // the light topics below keep their numbers. The news of our other sites (autopost) is not counted here.
     'frequency' => 2 / 3,
