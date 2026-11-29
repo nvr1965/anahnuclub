@@ -357,7 +357,7 @@ function Authors({ channels, clubTimezone }: { channels: Channel[]; clubTimezone
                     </div>
                     <div className="flex flex-wrap items-center gap-3 text-sm">
                         <label className="flex items-center gap-1">
-                            {t('Posts a day, from')}
+                            {c.every_days > 1 ? t('Posts in the period, from') : t('Posts a day, from')}
                             <input
                                 type="number"
                                 min={0}
@@ -379,7 +379,7 @@ function Authors({ channels, clubTimezone }: { channels: Channel[]; clubTimezone
                             />
                         </label>
                         <label className="flex items-center gap-1">
-                            {t('Spread over days')}
+                            {t('Period, days')}
                             <input
                                 type="number"
                                 min={1}

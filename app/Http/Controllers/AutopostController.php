@@ -8,9 +8,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AutopostItem;
 use App\Models\Post;
 use App\Models\User;
 use App\Support\NewsPost;
+use App\Translation\LanguageGuesser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -20,6 +22,8 @@ use Illuminate\Http\Request;
  * The post comes from the member AUTOPOST_USER_EMAIL, in the group AUTOPOST_GROUP_ID if set,
  * and the link becomes a card: from card_title/card_description/card_image when the site sends
  * them (our own sites do, so the card never depends on reading the page), else from its Open Graph tags.
+ * With services.autopost.digest on (the default) the news is not posted at once: it waits for the evening
+ * digest (App\Support\NewsDigest), and the answer is 202 with "queued".
  */
 class AutopostController extends Controller
 {
@@ -39,11 +43,30 @@ class AutopostController extends Controller
             'card_image' => ['nullable', 'url:http,https', 'max:2000'],
         ]);
 
-        // The same news sent twice (a retry after a timeout) stays one post.
+        // The same news sent twice (a retry after a timeout) stays one.
+        $hash = sha1($data['url']);
         $existing = Post::where('user_id', $user->id)->where('link_url', $data['url'])
             ->where('created_at', '>=', now()->subDays(3))->first();
         if ($existing) {
             return response()->json(['id' => $existing->id, 'url' => route('posts.show', $existing), 'duplicate' => true]);
+        }
+        if (config('services.autopost.digest')) {
+            $queued = AutopostItem::where('url_hash', $hash)->where('created_at', '>=', now()->subDays(3))->first();
+            if ($queued) {
+                return response()->json(['id' => $queued->id, 'queued' => true, 'duplicate' => true]);
+            }
+            // Kept for the evening digest (NewsDigest): one post of the day's main news, not a post each.
+            $item = AutopostItem::create([
+                'text' => $data['text'],
+                'url' => $data['url'],
+                'url_hash' => $hash,
+                'card_title' => $data['card_title'] ?? null,
+                'card_description' => $data['card_description'] ?? null,
+                'card_image' => $data['card_image'] ?? null,
+                'locale' => LanguageGuesser::guess($data['text']) ?? $user->locale,
+            ]);
+
+            return response()->json(['id' => $item->id, 'queued' => true], 202);
         }
 
         $post = NewsPost::publish($user, $data['text'], $data['url'], [
