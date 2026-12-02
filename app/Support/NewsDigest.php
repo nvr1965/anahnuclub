@@ -8,6 +8,7 @@
 
 namespace App\Support;
 
+use App\Jobs\TranslateContent;
 use App\Models\AutopostItem;
 use App\Models\LinkPreview;
 use App\Models\Post;
@@ -20,6 +21,7 @@ use Illuminate\Support\Collection;
  * "Главное за день", at services.autopost.digest_at by the club's clock, one post per language.
  * A list of headlines, each with its link; the card under the post is the first news (one with a picture
  * when there is one). When the site sent more than digest_size, the newest of them go in.
+ * The site's own round-ups ("Главное за ночь • NofInfo", AutopostItem::isRoundup) are left out of the list.
  */
 class NewsDigest
 {
@@ -63,11 +65,52 @@ class NewsDigest
         return $posts;
     }
 
+    /**
+     * A digest already out that holds only the site's round-ups ("Главное за день" above "Главное за ночь"):
+     * its text becomes the round-up's own, as a new one would be, and is translated again. @return int posts fixed
+     */
+    public static function repairRoundupDigests(): int
+    {
+        $fixed = 0;
+        AutopostItem::whereNotNull('post_id')->get()->groupBy('post_id')->each(function (Collection $items, $postId) use (&$fixed) {
+            $post = Post::find($postId);
+            if (! $post || $items->contains(fn (AutopostItem $i) => ! $i->isRoundup())) {
+                return;
+            }
+            $roundup = $items->sortByDesc('id')->first();
+            $body = Html::fromPlainText(trim($roundup->text)).'<br><br>'.Html::fromPlainText($roundup->url);
+            if ($post->body === $body) {
+                return;
+            }
+            $post->update(['body' => $body]);
+            Background::run(new TranslateContent($post));
+            $fixed++;
+        });
+
+        return $fixed;
+    }
+
     /** @param  Collection<int, AutopostItem>  $items */
     private static function post(User $user, string $locale, Collection $items): Post
     {
+        // The site's own round-ups ("Главное за ночь") are not lines of our digest. When the site sent nothing
+        // else, its newest round-up goes out as it is: its own heading, text and card, which agree.
+        $news = $items->reject(fn (AutopostItem $i) => $i->isRoundup());
+        if ($news->isEmpty()) {
+            $roundup = $items->sortByDesc('id')->first();
+            $post = NewsPost::publish($user, $roundup->text, $roundup->url, [
+                'title' => $roundup->card_title,
+                'description' => $roundup->card_description,
+                'image' => $roundup->card_image,
+            ], config('services.autopost.group') ?: null, $locale);
+            AutopostItem::whereIn('id', $items->pluck('id'))->update(['digested_at' => now()]);
+            $roundup->update(['post_id' => $post->id]);
+
+            return $post;
+        }
+
         $size = max(1, (int) config('services.autopost.digest_size', 10));
-        $chosen = $items->sortByDesc('id')->take($size)->sortBy('id')->values();
+        $chosen = $news->sortByDesc('id')->take($size)->sortBy('id')->values();
         // The first one is the card under the post: one with a picture, when there is one.
         $main = $chosen->first(fn (AutopostItem $i) => $i->card_image) ?? $chosen->first();
         $chosen = collect([$main])->merge($chosen->reject(fn (AutopostItem $i) => $i->is($main)));

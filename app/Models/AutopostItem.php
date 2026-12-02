@@ -27,6 +27,25 @@ class AutopostItem extends Model
         return static::where('created_at', '<', now()->subWeek());
     }
 
+    /**
+     * The site's own round-up ("Главное за ночь • NofInfo"), not one news item: it links to the site's front page,
+     * not to an article, or its headline says it is a round-up. It never goes into our digest as a line of its
+     * own, under a heading that would contradict it ("за день" above "за ночь").
+     */
+    public function isRoundup(): bool
+    {
+        $path = trim((string) parse_url($this->url, PHP_URL_PATH), '/');
+        parse_str((string) parse_url($this->url, PHP_URL_QUERY), $query);
+        if ($path === '' && ! isset($query['id']) && ! isset($query['p'])) {
+            return true;
+        }
+
+        return (bool) preg_match(self::ROUNDUP, $this->headline());
+    }
+
+    /** Headlines of a round-up in the site's languages: "Главное за ночь", "Итоги дня", "עיקרי היום"… */
+    public const ROUNDUP = '/^\s*(главное\s+за|итоги\s+(дня|ночи|недели)|дайджест|головне\s+за|עיקרי\s+(היום|הלילה)|סיכום\s+(היום|הלילה)|أهم\s+(أخبار|ما)|main\s+news|today[’\']s\s+main|digest)/iu';
+
     /** The headline of the item: the card's title, or the first line of the text. */
     public function headline(): string
     {

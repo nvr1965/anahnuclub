@@ -44,27 +44,29 @@ class AutopostController extends Controller
         ]);
 
         // The same news sent twice (a retry after a timeout) stays one.
-        $hash = sha1($data['url']);
-        $existing = Post::where('user_id', $user->id)->where('link_url', $data['url'])
+        $item = new AutopostItem([
+            'text' => $data['text'],
+            'url' => $data['url'],
+            'card_title' => $data['card_title'] ?? null,
+            'card_description' => $data['card_description'] ?? null,
+            'card_image' => $data['card_image'] ?? null,
+            'locale' => LanguageGuesser::guess($data['text']) ?? $user->locale,
+        ]);
+        // The site's round-ups link to its front page each time: one is told from another by its text.
+        $roundup = $item->isRoundup();
+        $item->url_hash = sha1($roundup ? $data['url']."\n".trim($data['text']) : $data['url']);
+        $existing = $roundup ? null : Post::where('user_id', $user->id)->where('link_url', $data['url'])
             ->where('created_at', '>=', now()->subDays(3))->first();
         if ($existing) {
             return response()->json(['id' => $existing->id, 'url' => route('posts.show', $existing), 'duplicate' => true]);
         }
         if (config('services.autopost.digest')) {
-            $queued = AutopostItem::where('url_hash', $hash)->where('created_at', '>=', now()->subDays(3))->first();
+            $queued = AutopostItem::where('url_hash', $item->url_hash)->where('created_at', '>=', now()->subDays(3))->first();
             if ($queued) {
                 return response()->json(['id' => $queued->id, 'queued' => true, 'duplicate' => true]);
             }
             // Kept for the evening digest (NewsDigest): one post of the day's main news, not a post each.
-            $item = AutopostItem::create([
-                'text' => $data['text'],
-                'url' => $data['url'],
-                'url_hash' => $hash,
-                'card_title' => $data['card_title'] ?? null,
-                'card_description' => $data['card_description'] ?? null,
-                'card_image' => $data['card_image'] ?? null,
-                'locale' => LanguageGuesser::guess($data['text']) ?? $user->locale,
-            ]);
+            $item->save();
 
             return response()->json(['id' => $item->id, 'queued' => true], 202);
         }
