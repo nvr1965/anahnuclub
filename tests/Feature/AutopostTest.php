@@ -8,6 +8,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AutopostItem;
 use App\Models\Group;
 use App\Models\LinkPreview;
 use App\Models\Post;
@@ -73,6 +74,43 @@ class AutopostTest extends TestCase
         $this->assertCount(1, $next = NewsDigest::publishIfDue());
         $this->assertStringContainsString('Поздняя новость', $next[0]->body);
         $this->assertSame(2, Post::count());
+    }
+
+    public function test_the_sites_own_roundup_is_never_a_line_under_our_heading()
+    {
+        config(['services.autopost.digest' => true]);
+        User::factory()->create(['email' => 'news@nofinfo.com', 'locale' => 'ru']);
+        $roundup = ['text' => "Главное за ночь • NofInfo\nAIPAC и Ортодоксальный союз выступили с заявлением", 'url' => 'https://nofinfo.com/?lang=ru&utm_source=anahnu',
+            'card_title' => 'Главное за ночь • NofInfo', 'card_description' => 'AIPAC и Ортодоксальный союз выступили с заявлением'];
+
+        // Only a round-up came: it goes out as it is, its heading, text and card agree.
+        $this->send($roundup)->assertStatus(202);
+        $post = NewsDigest::publish()[0];
+        $this->assertStringNotContainsString('Главное за день', $post->body);
+        $this->assertStringContainsString('Главное за ночь', $post->body);
+        $this->assertStringContainsString('AIPAC', $post->body);
+        $this->assertSame('https://nofinfo.com/?lang=ru&utm_source=anahnu', $post->link_url);
+
+        // The next round-up to the same front page is a new one, not a repeat; beside news it is left out of the list.
+        $this->send(['text' => "Главное за день • NofInfo\nДругое", 'url' => $roundup['url']])->assertStatus(202)->assertJsonMissing(['duplicate' => true]);
+        $this->send(['text' => 'Новая школа открылась в городе', 'url' => 'https://nofinfo.com/?id=2&lang=ru'])->assertStatus(202);
+        $digest = NewsDigest::publish()[0];
+        $this->assertStringContainsString('Главное за день', $digest->body);
+        $this->assertStringContainsString('Новая школа', $digest->body);
+        $this->assertStringNotContainsString('NofInfo', $digest->body);
+    }
+
+    public function test_a_digest_already_out_of_a_roundup_only_gets_its_own_text()
+    {
+        $bot = User::factory()->create(['email' => 'news@nofinfo.com', 'locale' => 'ru']);
+        $post = Post::create(['user_id' => $bot->id, 'type' => 'status', 'body' => 'Главное за день, 2 декабря<br><br>• Главное за ночь • NofInfo<br>https://nofinfo.com/?lang=ru']);
+        AutopostItem::create(['text' => "Главное за ночь • NofInfo\nAIPAC выступил", 'url' => 'https://nofinfo.com/?lang=ru', 'url_hash' => 'x',
+            'card_title' => 'Главное за ночь • NofInfo', 'post_id' => $post->id, 'digested_at' => now()]);
+
+        $this->assertSame(1, NewsDigest::repairRoundupDigests());
+        $this->assertStringNotContainsString('Главное за день', $post->fresh()->body);
+        $this->assertStringContainsString('AIPAC выступил', $post->fresh()->body);
+        $this->assertSame(0, NewsDigest::repairRoundupDigests());
     }
 
     public function test_a_digest_for_each_language_the_site_sends()
