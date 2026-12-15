@@ -26,12 +26,17 @@ class SeoController extends Controller
      * robots.txt. A rule closes every address that begins with it, so "/link-preview" (the composer's
      * link reader) ends with "$": without it, it also closed /link-previews/…/image, the pictures of
      * posts' link cards, and Google reported them as blocked by robots.txt.
+     *
+     * The sign-in pages (/login, password and e-mail forms) stay open to robots: every members' page
+     * (a profile /people/…, the feed, groups) sends a guest to /login, and with /login closed Google
+     * reported each such link as blocked by robots.txt. Open, it reads their "noindex" and leaves them
+     * out quietly ("Page with redirect" / "Excluded by noindex"), which a closed page cannot show it.
      */
     public function robots(): Response
     {
         $lines = SiteMeta::indexable()
             ? ['User-agent: *', ...array_map(fn ($path) => "Disallow: /$path", ['admin', 'settings', 'messages', 'calls', 'notifications',
-                'search', 'link-preview$', 'translations', 'locale', 'login', 'forgot-password', 'reset-password', 'verify-email', 'auth/']),
+                'search', 'link-preview$', 'translations', 'locale', 'auth/']),
                 '', 'Sitemap: '.route('sitemap')]
             // A test copy of the site stays out of search results.
             : ['User-agent: *', 'Disallow: /'];
