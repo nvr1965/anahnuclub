@@ -8,6 +8,7 @@
 
 namespace App\Models;
 
+use App\Support\CardImage;
 use Illuminate\Database\Eloquent\Model;
 
 class LinkPreview extends Model
@@ -27,7 +28,8 @@ class LinkPreview extends Model
             'title' => $this->title,
             // As the site wrote it: only the post's own text is translated.
             'description' => $this->description,
-            'image' => $this->imageUrl(),
+            // At the card's size where the publisher's image service makes one: originals run to several MB.
+            'image' => CardImage::sized($this->imageUrl()),
         ];
     }
 
