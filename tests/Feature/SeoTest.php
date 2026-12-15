@@ -279,6 +279,21 @@ class SeoTest extends TestCase
         $this->assertFalse($closed('/posts/596'));
     }
 
+    public function test_members_pages_send_google_to_an_open_noindex_sign_in_page()
+    {
+        $robots = $this->get('/robots.txt')->assertOk()->getContent();
+        $member = User::factory()->create();
+
+        // A guest (Google too) opening a profile is sent to sign in. Were /login closed in robots.txt,
+        // Google would list the profile as blocked by robots.txt; open, it reads the noindex.
+        $this->get(route('people.show', $member))->assertRedirect('/login');
+        foreach (['/login', '/forgot-password', '/reset-password', '/verify-email', '/people'] as $path) {
+            $this->assertDoesNotMatchRegularExpression('~^Disallow: '.preg_quote($path, '~').'\b~m', $robots);
+        }
+        $this->get('/login')->assertSee('<meta name="robots" content="noindex, nofollow">', false);
+        $this->get('/forgot-password')->assertSee('<meta name="robots" content="noindex, nofollow">', false);
+    }
+
     public function test_the_sitemap_lists_pages_in_every_language_and_posts_in_theirs()
     {
         $author = User::factory()->create();
