@@ -16,6 +16,7 @@ use App\Models\Message;
 use App\Models\MessageAttachment;
 use App\Models\User;
 use App\Support\Background;
+use App\Support\UiModes;
 use App\Translation\ContentTranslator;
 use App\Translation\LanguageGuesser;
 use Illuminate\Http\JsonResponse;
@@ -36,8 +37,13 @@ class MessageController extends Controller
     /** Files a browser or a computer could run; they are not passed on. */
     private const BLOCKED = ['php', 'phtml', 'phar', 'html', 'htm', 'xhtml', 'svg', 'js', 'mjs', 'exe', 'bat', 'cmd', 'com', 'msi', 'sh', 'ps1', 'vbs', 'jar', 'scr', 'apk'];
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
+        // In the Haverim mode the chats live in its list, beside the groups.
+        if (UiModes::current($request) === 'haverim') {
+            return to_route('haverim.index');
+        }
+
         return Inertia::render('messages/index', [
             ...$this->lists($request->user()),
             'conversation' => null,
@@ -67,8 +73,12 @@ class MessageController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    public function show(Request $request, Conversation $conversation, ContentTranslator $translator): Response
+    public function show(Request $request, Conversation $conversation, ContentTranslator $translator): Response|RedirectResponse
     {
+        if (UiModes::current($request) === 'haverim') {
+            return to_route('haverim.chat', $conversation);
+        }
+
         return Inertia::render('messages/index', [
             ...$this->lists($request->user()),
             ...$this->chat($request, $conversation, $translator),
@@ -82,7 +92,7 @@ class MessageController extends Controller
     }
 
     /** @return array{conversation: array, messages: Collection} */
-    private function chat(Request $request, Conversation $conversation, ContentTranslator $translator, int $limit = 200): array
+    public function chat(Request $request, Conversation $conversation, ContentTranslator $translator, int $limit = 200): array
     {
         $user = $request->user();
         abort_unless($conversation->users()->whereKey($user->id)->exists(), 404);
@@ -265,7 +275,7 @@ class MessageController extends Controller
             ->map(fn (User $u) => PeopleController::card($u))->all();
     }
 
-    private function conversations(User $user): array
+    public function conversations(User $user): array
     {
         return $user->conversations()
             ->with(['users', 'latestMessage.attachments', 'latestMessage.call'])

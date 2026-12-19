@@ -23,7 +23,8 @@ import { Bell, Ellipsis, Film, House, type LucideIcon, Menu, MessageCircle, PenL
 export function SideRail({ variant }: { variant: 'wide' | 'icons' }) {
     const t = useT();
     const page = usePage<SharedData>();
-    const { auth } = page.props;
+    const { auth, ui_mode } = page.props;
+    const haverim = ui_mode === 'haverim';
     // Kept fresh together with the top bar's (one request a round for both, see lib/counts).
     const counts = useCounts();
 
@@ -31,7 +32,9 @@ export function SideRail({ variant }: { variant: 'wide' | 'icons' }) {
         { label: t('Feed'), href: route('dashboard'), match: '/feed', icon: House },
         { label: t('Search'), href: route('search'), match: '/search', icon: Search },
         { label: t('Notifications'), href: route('notifications.index'), match: '/notifications', icon: Bell, badge: counts?.notifications },
-        { label: t('Messages'), href: route('messages.index'), match: '/messages', icon: MessageCircle, badge: counts?.messages },
+        haverim
+            ? { label: 'Haverim', href: route('haverim.index'), match: '/haverim', icon: MessageCircle, badge: counts?.messages }
+            : { label: t('Messages'), href: route('messages.index'), match: '/messages', icon: MessageCircle, badge: counts?.messages },
         { label: t('Friends'), href: route('friends.index'), match: '/friends', icon: UserRound, badge: counts?.friend_requests },
         { label: t('Groups'), href: route('groups.index'), match: '/groups', icon: Users },
         { label: t('Clips'), href: route('clips.index'), match: '/clips', icon: Film },

@@ -14,6 +14,7 @@ use App\Models\Page;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\Skins;
+use App\Support\UiModes;
 use App\Translation\InterfaceStrings;
 use Closure;
 use Illuminate\Http\Request;
@@ -62,6 +63,7 @@ class HandleInertiaRequests extends Middleware
             // The interface style (App\Support\Skins) and the ones on offer.
             'skin' => fn () => Skins::current($request),
             'skins' => fn () => Skins::enabled(),
+            'ui_mode' => fn () => UiModes::current($request),
             // About 40 KB of interface text. The page keeps it after the first load and says which version
             // it has (X-UI-Strings); moving on to the next page then sends it again only when it changed.
             'translations' => fn () => $request->header('X-Inertia') && $request->header('X-UI-Strings') === $this->uiStringsVersion($locale)

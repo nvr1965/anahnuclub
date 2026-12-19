@@ -17,7 +17,7 @@ import { CalendarDays, Clapperboard, Contact, Film, House, Images, MessageCircle
 /** Left column like Facebook's: you, the main sections, then your groups. */
 export function MenuColumn({ groups }: { groups?: Sidebar['groups'] }) {
     const t = useT();
-    const { auth } = usePage<SharedData>().props;
+    const { auth, ui_mode } = usePage<SharedData>().props;
     const installOffered = useInstallOffered();
     const row = 'flex items-center gap-3 rounded-lg px-2 py-2 text-[0.9375rem] font-medium hover:bg-black/5 dark:hover:bg-white/10';
 
@@ -52,11 +52,11 @@ export function MenuColumn({ groups }: { groups?: Sidebar['groups'] }) {
                     {t('All members')}
                 </Link>
             )}
-            <Link href={route('messages.index')} className={row}>
+            <Link href={ui_mode === 'haverim' ? route('haverim.index') : route('messages.index')} className={row}>
                 <span className="flex size-9 items-center justify-center rounded-full bg-violet-500 text-white">
                     <MessageCircle className="size-5" />
                 </span>
-                {t('Messages')}
+                {ui_mode === 'haverim' ? 'Haverim' : t('Messages')}
             </Link>
             <Link href={route('groups.index')} className={row}>
                 <span className="bg-header-from flex size-9 items-center justify-center rounded-full text-white">
