@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Translation\Translator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 use Tests\TestCase;
 
 /** The Haverim mode: groups and private chats in one list, the open one beside it. */
@@ -41,16 +42,25 @@ class HaverimTest extends TestCase
         $this->get('/messages')->assertOk()->assertInertia(fn ($page) => $page->component('messages/index'));
         $this->get("/messages/{$conversation->id}")->assertOk()->assertInertia(fn ($page) => $page->component('messages/index'));
 
-        $this->post('/ui-mode', ['mode' => 'haverim'])->assertRedirect();
+        $anna->forceFill(['ui_skin' => 'stream'])->save();
+        // Choosing Haverim opens it at once, and it is remembered: the feed (where signing in lands) leads there.
+        $this->post('/ui-mode', ['mode' => 'haverim'])->assertRedirect('/haverim');
         $this->assertSame('haverim', $anna->fresh()->ui_mode);
-        $this->actingAs($anna->fresh())->get('/feed')->assertInertia(fn ($page) => $page->where('ui_mode', 'haverim'));
+        $this->actingAs($anna->fresh())->get('/feed')->assertRedirect('/haverim');
+        // One look of its own, whatever style was picked for the social network.
+        $this->get('/haverim')->assertInertia(fn ($page) => $page->where('ui_mode', 'haverim')->where('skin', 'club')->missing('friends'));
+        // The pen asks for the friends to write to.
+        $this->get('/haverim', ['X-Inertia' => 'true', 'X-Inertia-Partial-Component' => 'haverim/index', 'X-Inertia-Partial-Data' => 'friends', 'X-Inertia-Version' => Inertia::getVersion()])
+            ->assertJsonPath('props.friends.0.id', $dana->id);
         // Links to the messenger (notifications, "Message" on a profile) land in the Haverim list.
         $this->get('/messages')->assertRedirect('/haverim');
         $this->get("/messages/{$conversation->id}")->assertRedirect("/haverim/chats/{$conversation->id}");
 
         $this->post('/ui-mode', ['mode' => 'telegram'])->assertSessionHasErrors('mode');
-        $this->post('/ui-mode', ['mode' => 'classic']);
+        // "Back to the social network" in the menu: the feed and the chosen style again.
+        $this->post('/ui-mode', ['mode' => 'classic'])->assertRedirect('/feed');
         $this->actingAs($anna->fresh())->get('/messages')->assertOk();
+        $this->get('/feed')->assertOk()->assertInertia(fn ($page) => $page->where('skin', 'stream'));
         // Guests always see the classic site, and the Haverim pages are for members.
         auth()->logout();
         $this->get('/')->assertInertia(fn ($page) => $page->where('ui_mode', 'classic'));

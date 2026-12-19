@@ -129,29 +129,18 @@ export function ClubHeader({ className = '' }: { className?: string }) {
         if (q.trim()) router.get(route('search'), { q: q.trim() });
     };
 
-    const tiles = auth.user && (
+    // The Haverim mode is a messenger only: no section tiles, no search or "create"; the bell sits on the end side.
+    const tiles = auth.user && !haverim && (
         <>
             {tabs.map((tab) => (
                 <Link key={tab.match} href={tab.href} title={tab.title} className={tileLink}>
                     <Tile icon={tab.icon} label={tab.title} tone={tab.tone} active={page.url.startsWith(tab.match)} badge={tab.badge} />
                 </Link>
             ))}
-            {/* Messages and notifications open a panel under the tile, as on Facebook. In the Haverim mode the tile opens its list of groups and chats. */}
-            {haverim ? (
-                <Link href={route('haverim.index')} title="Haverim" className={tileLink}>
-                    <Tile icon={MessageCircle} label="Haverim" tone="sky" active={page.url.startsWith('/haverim')} badge={counts?.messages ?? 0} />
-                </Link>
-            ) : (
-                <MessengerMenu className={tileLink}>
-                    <Tile
-                        icon={MessageCircle}
-                        label={t('Messages')}
-                        tone="sky"
-                        active={page.url.startsWith('/messages')}
-                        badge={counts?.messages ?? 0}
-                    />
-                </MessengerMenu>
-            )}
+            {/* Messages and notifications open a panel under the tile, as on Facebook. */}
+            <MessengerMenu className={tileLink}>
+                <Tile icon={MessageCircle} label={t('Messages')} tone="sky" active={page.url.startsWith('/messages')} badge={counts?.messages ?? 0} />
+            </MessengerMenu>
             <NotificationBell className={tileLink}>
                 <Tile icon={Bell} label={t('Notifications')} tone="amber" badge={counts?.notifications ?? 0} />
             </NotificationBell>
@@ -182,7 +171,12 @@ export function ClubHeader({ className = '' }: { className?: string }) {
                             <span className={blue ? 'text-white' : ''}>anahnu.club</span>
                         </Link>
                     )}
-                    {auth.user && (
+                    {haverim && auth.user && (
+                        <Link href={route('haverim.index')} className="truncate text-xl font-bold tracking-tight">
+                            Haverim
+                        </Link>
+                    )}
+                    {auth.user && !haverim && (
                         <form
                             onSubmit={search}
                             className={`flex min-w-0 items-center gap-2 rounded-full px-3 py-2 ${field} ${forum ? 'sm:hidden' : ''}`}
@@ -232,24 +226,23 @@ export function ClubHeader({ className = '' }: { className?: string }) {
                             >
                                 <House className="size-6" strokeWidth={page.url.startsWith('/feed') ? 2.6 : 2} />
                             </Link>
-                            {haverim ? (
-                                <Link href={route('haverim.index')} title="Haverim" aria-label="Haverim" className={`${round} max-sm:hidden`}>
-                                    <MessageCircle className="size-6" />
-                                    <Badge count={counts?.messages ?? 0} className="-end-1 -top-1" />
-                                </Link>
-                            ) : (
-                                <MessengerMenu className={`${round} max-sm:hidden`}>
-                                    <MessageCircle className="size-6" />
-                                    <Badge count={counts?.messages ?? 0} className="-end-1 -top-1" />
-                                </MessengerMenu>
-                            )}
+                            <MessengerMenu className={`${round} max-sm:hidden`}>
+                                <MessageCircle className="size-6" />
+                                <Badge count={counts?.messages ?? 0} className="-end-1 -top-1" />
+                            </MessengerMenu>
                             <NotificationBell className={`${round} max-sm:hidden`}>
                                 <Bell className="size-6" />
                                 <Badge count={counts?.notifications ?? 0} className="-end-1 -top-1" />
                             </NotificationBell>
                         </>
                     )}
-                    {auth.user && (
+                    {haverim && auth.user && (
+                        <NotificationBell className={round}>
+                            <Bell className="size-6" />
+                            <Badge count={counts?.notifications ?? 0} className="-end-1 -top-1" />
+                        </NotificationBell>
+                    )}
+                    {auth.user && !haverim && (
                         <CreateMenu
                             className={`flex size-9 shrink-0 items-center justify-center rounded-full outline-none sm:size-10 ${blue ? 'bg-white/15 text-white hover:bg-white/25' : 'bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700'}`}
                         >
@@ -282,7 +275,7 @@ export function ClubHeader({ className = '' }: { className?: string }) {
                 </div>
             </div>
             {/* On phones the tiles get a row of their own under the logo, so every name fits; Stream and Showcase put it at the bottom of the screen. */}
-            {auth.user && (
+            {auth.user && !haverim && (
                 <nav
                     className={`flex items-start justify-around gap-0.5 border-t px-1 pb-1 sm:hidden ${blue ? 'border-white/15' : 'border-slate-100 dark:border-neutral-800'} ${flat ? 'fixed inset-x-0 bottom-0 z-40 border-slate-200 bg-white pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] dark:bg-neutral-900' : ''}`}
                 >

@@ -13,6 +13,7 @@ use App\Models\Like;
 use App\Models\Post;
 use App\Support\LegacyUrl;
 use App\Support\SiteMeta;
+use App\Support\UiModes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,8 +26,13 @@ class FeedController extends Controller
     /** Posts on a page of the guests' archive. */
     private const ARCHIVE_PAGE = 50;
 
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request): Response|RedirectResponse
     {
+        // A member in the Haverim mode lands in the messenger, as last chosen; "Back to the social network" in the menu brings the feed back.
+        if (UiModes::current($request) === 'haverim') {
+            return to_route('haverim.index');
+        }
+
         $posts = self::postQuery($request)
             ->whereDoesntHave('group', fn (Builder $q) => $q->where('is_private', true))
             // What the main administrator pinned stays on top for everyone.

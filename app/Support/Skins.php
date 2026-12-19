@@ -46,7 +46,8 @@ class Skins
     public static function current(?Request $request = null): string
     {
         $request ??= request();
-        if ($request->routeIs(...self::CLUB_ONLY_ROUTES)) {
+        // The Haverim mode has one look of its own: no side rails or other styles' frames.
+        if ($request->routeIs(...self::CLUB_ONLY_ROUTES) || UiModes::current($request) === 'haverim') {
             return 'club';
         }
         $enabled = self::enabled();
