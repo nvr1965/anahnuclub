@@ -39,6 +39,8 @@ class HaverimController extends Controller
             'items' => fn () => $this->items($request->user()),
             'group' => null,
             'chat' => null,
+            // Only when the pen is pressed: friends to start a chat with, those online first.
+            'friends' => Inertia::optional(fn () => $this->friends($request->user())),
         ]);
     }
 
@@ -224,6 +226,15 @@ class HaverimController extends Controller
         }
 
         return $items->sortByDesc(fn ($i) => $i['at'] ? strtotime($i['at']) : 0)->values()->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function friends(User $user): array
+    {
+        return $user->friends()->where('blocked', false)
+            ->whereNotIn('id', $user->hiddenUserIds())
+            ->onlineFirst()->orderBy('name')->limit(300)->get()
+            ->map(fn (User $u) => PeopleController::card($u))->all();
     }
 
     /** @return Collection<int, int> unread messages from the others, per chat */

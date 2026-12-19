@@ -12,9 +12,9 @@ import { UserInfo } from '@/components/user-info';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { useT } from '@/lib/i18n';
 import { installApp } from '@/lib/install-app';
-import { type User } from '@/types';
-import { Link } from '@inertiajs/react';
-import { CalendarDays, Clapperboard, Film, Images, LogOut, Settings, Shield, Smartphone, UserRound } from 'lucide-react';
+import { type SharedData, type User } from '@/types';
+import { Link, router, usePage } from '@inertiajs/react';
+import { CalendarDays, Clapperboard, Film, Images, LayoutGrid, LogOut, MessagesSquare, Settings, Shield, Smartphone, UserRound } from 'lucide-react';
 
 interface UserMenuContentProps {
     user: User;
@@ -25,6 +25,7 @@ interface UserMenuContentProps {
 export function UserMenuContent({ user, languages = 'phones' }: UserMenuContentProps) {
     const t = useT();
     const cleanup = useMobileNavigation();
+    const haverim = usePage<SharedData>().props.ui_mode === 'haverim';
 
     return (
         <>
@@ -38,7 +39,21 @@ export function UserMenuContent({ user, languages = 'phones' }: UserMenuContentP
             <div className={languages === 'phones' ? 'sm:hidden' : ''}>
                 <LanguageSubmenu />
             </div>
-            <SkinSubmenu />
+            {/* The Haverim mode has no styles to pick: the way back to the social network is here instead. */}
+            {haverim ? (
+                <DropdownMenuItem onSelect={() => router.post(route('ui-mode.update'), { mode: 'classic' })}>
+                    <LayoutGrid className="me-2" />
+                    {t('Back to the social network')}
+                </DropdownMenuItem>
+            ) : (
+                <>
+                    <SkinSubmenu />
+                    <DropdownMenuItem onSelect={() => router.post(route('ui-mode.update'), { mode: 'haverim' })}>
+                        <MessagesSquare className="me-2" />
+                        {t('Switch to Haverim')}
+                    </DropdownMenuItem>
+                </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
                 <DropdownMenuItem asChild>
@@ -53,14 +68,16 @@ export function UserMenuContent({ user, languages = 'phones' }: UserMenuContentP
                     { href: route('clips.index'), icon: Film, label: t('Clips') },
                     { href: route('videos.index'), icon: Clapperboard, label: t('Videos') },
                     { href: route('events.index'), icon: CalendarDays, label: t('Events') },
-                ].map((item) => (
-                    <DropdownMenuItem key={item.href} asChild className="lg:hidden">
-                        <Link className="block w-full" href={item.href} as="button" onClick={cleanup}>
-                            <item.icon className="me-2" />
-                            {item.label}
-                        </Link>
-                    </DropdownMenuItem>
-                ))}
+                ]
+                    .filter(() => !haverim)
+                    .map((item) => (
+                        <DropdownMenuItem key={item.href} asChild className="lg:hidden">
+                            <Link className="block w-full" href={item.href} as="button" onClick={cleanup}>
+                                <item.icon className="me-2" />
+                                {item.label}
+                            </Link>
+                        </DropdownMenuItem>
+                    ))}
                 <DropdownMenuItem asChild>
                     <Link className="block w-full" href={route('profile.edit')} as="button" prefetch onClick={cleanup}>
                         <Settings className="me-2" />

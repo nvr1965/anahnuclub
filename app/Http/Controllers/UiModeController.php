@@ -21,6 +21,7 @@ class UiModeController extends Controller
         $mode = $request->validate(['mode' => ['required', 'string', Rule::in(UiModes::ALL)]])['mode'];
         $request->user()->forceFill(['ui_mode' => $mode])->save();
 
-        return back();
+        // Straight into the chosen site: the messenger, or the feed of the social network.
+        return $request->boolean('stay') ? back() : to_route($mode === 'haverim' ? 'haverim.index' : 'dashboard');
     }
 }

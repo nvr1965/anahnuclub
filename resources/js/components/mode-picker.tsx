@@ -69,7 +69,7 @@ function HaverimPreview() {
     );
 }
 
-/** Classic or Haverim: the page reloads into the chosen mode, the server keeps it for the member. */
+/** Classic or Haverim: the choice opens that site at once (the messenger or the feed), and the server keeps it for the member. */
 export function ModePicker() {
     const t = useT();
     const { ui_mode } = usePage<SharedData>().props;
@@ -97,7 +97,7 @@ export function ModePicker() {
                         key={mode.key}
                         type="button"
                         aria-pressed={on}
-                        onClick={() => !on && router.post(route('ui-mode.update'), { mode: mode.key }, { preserveScroll: true })}
+                        onClick={() => !on && router.post(route('ui-mode.update'), { mode: mode.key })}
                         className={cn(
                             'relative flex flex-col gap-2 rounded-xl border bg-white p-2.5 text-start transition dark:bg-neutral-900',
                             on

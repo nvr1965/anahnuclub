@@ -72,6 +72,8 @@ interface Props {
     group: OpenGroup | null;
     posts?: Paginated<Post>;
     chat: { conversation: ChatConversation; messages: Message[]; languages: { theirs: string | null; mine: string } } | null;
+    /** Asked for only when the pen is pressed. */
+    friends?: Person[];
 }
 
 /** How often the list (and an open chat) asks for news: there is no live connection on shared hosting. */
@@ -137,12 +139,20 @@ function Count({ n, muted }: { n: number; muted: boolean }) {
     );
 }
 
-export default function Haverim({ items, group, posts, chat }: Props) {
+export default function Haverim({ items, group, posts, chat, friends }: Props) {
     const t = useT();
     const { locale } = usePage<SharedData>().props;
     const [filter, setFilter] = useState<'all' | 'people' | 'groups' | 'unread'>('all');
     const [query, setQuery] = useState('');
+    // The pen: pick a friend to write to, without leaving the messenger.
+    const [composing, setComposing] = useState(false);
+    const compose = () => {
+        setComposing(!composing);
+        setQuery('');
+        if (!composing && !friends) router.reload({ only: ['friends'] });
+    };
     const needle = query.trim().toLocaleLowerCase();
+    const people = (friends ?? []).filter((f) => !needle || f.name.toLocaleLowerCase().includes(needle));
     const open = group ? `g${group.id}` : chat ? `c${chat.conversation.id}` : null;
 
     const rows = useMemo(
@@ -185,7 +195,7 @@ export default function Haverim({ items, group, posts, chat }: Props) {
                         className={`min-h-0 min-w-0 flex-col overflow-hidden bg-white md:rounded-xl md:shadow-sm dark:bg-neutral-900 ${open ? 'hidden md:flex' : 'flex'}`}
                     >
                         <div className="flex items-center gap-2 px-4 pt-4 pb-2">
-                            <h1 className="flex-1 text-2xl font-bold">Haverim</h1>
+                            <h1 className="flex-1 text-2xl font-bold">{composing ? t('New message') : t('Chats')}</h1>
                             <PanelMenu>
                                 {(hide) => (
                                     <>
@@ -207,14 +217,15 @@ export default function Haverim({ items, group, posts, chat }: Props) {
                                     </>
                                 )}
                             </PanelMenu>
-                            <Link
-                                href={route('friends.index')}
-                                aria-label={t('New message')}
-                                title={t('New message')}
+                            <button
+                                type="button"
+                                onClick={compose}
+                                aria-label={composing ? t('Close') : t('New message')}
+                                title={composing ? t('Close') : t('New message')}
                                 className="flex size-9 items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-neutral-800 dark:hover:bg-neutral-700"
                             >
-                                <SquarePen className="size-5" />
-                            </Link>
+                                {composing ? <X className="size-5" /> : <SquarePen className="size-5" />}
+                            </button>
                         </div>
                         <label className="mx-4 mb-3 flex items-center gap-2 rounded-full bg-slate-100 px-3 py-2 dark:bg-neutral-800">
                             <Search className="text-muted-foreground size-4 shrink-0" />
@@ -222,7 +233,7 @@ export default function Haverim({ items, group, posts, chat }: Props) {
                                 type="search"
                                 value={query}
                                 onChange={(e) => setQuery(e.target.value)}
-                                placeholder={t('Search chats and groups')}
+                                placeholder={composing ? t('Search friends') : t('Search chats and groups')}
                                 className="min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none"
                             />
                             {query && (
@@ -231,8 +242,8 @@ export default function Haverim({ items, group, posts, chat }: Props) {
                                 </button>
                             )}
                         </label>
-                        <PushPrompt />
-                        <div className="flex gap-1.5 overflow-x-auto px-3 pb-2">
+                        {!composing && <PushPrompt />}
+                        <div className={`flex gap-1.5 overflow-x-auto px-3 pb-2 ${composing ? 'hidden' : ''}`}>
                             {(
                                 [
                                     ['all', t('All')],
@@ -253,7 +264,29 @@ export default function Haverim({ items, group, posts, chat }: Props) {
                             ))}
                         </div>
                         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-                            {rows.length === 0 && (
+                            {composing && (
+                                <>
+                                    {friends && people.length === 0 && (
+                                        <p className="text-muted-foreground px-3 py-10 text-center text-[0.9375rem]">
+                                            {needle ? t('Nothing found.') : t('No friends yet.')}
+                                        </p>
+                                    )}
+                                    {people.map((friend) => (
+                                        <button
+                                            key={friend.id}
+                                            type="button"
+                                            onClick={() => router.post(route('messages.start', friend.id))}
+                                            className="flex w-full items-center gap-3 rounded-xl p-2 text-start hover:bg-slate-100 dark:hover:bg-neutral-800"
+                                        >
+                                            <UserAvatar person={friend} className="size-11" />
+                                            <span dir="auto" className="min-w-0 flex-1 truncate text-[0.9375rem] font-medium">
+                                                {friend.name}
+                                            </span>
+                                        </button>
+                                    ))}
+                                </>
+                            )}
+                            {!composing && rows.length === 0 && (
                                 <p className="text-muted-foreground px-3 py-10 text-center text-[0.9375rem]">
                                     {needle
                                         ? t('Nothing found.')
@@ -262,9 +295,7 @@ export default function Haverim({ items, group, posts, chat }: Props) {
                                           : t('No chats or groups yet. Join a group or write to a friend.')}
                                 </p>
                             )}
-                            {rows.map((item) => (
-                                <Row key={item.key} item={item} active={item.key === open} locale={locale} />
-                            ))}
+                            {!composing && rows.map((item) => <Row key={item.key} item={item} active={item.key === open} locale={locale} />)}
                         </div>
                     </aside>
 
