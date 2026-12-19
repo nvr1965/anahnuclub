@@ -16,7 +16,6 @@ import { coverStyle, defaultImages } from '@/lib/default-images';
 import { flagUrl } from '@/lib/flags';
 import { useT } from '@/lib/i18n';
 import { onFreshNews } from '@/lib/push';
-import { shortAgo } from '@/lib/relative-time';
 import { type Paginated, type Person, type Post, type SharedData } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
@@ -99,6 +98,20 @@ const initials = (name: string) =>
         .map((w) => w[0])
         .join('')
         .toLocaleUpperCase();
+
+/**
+ * When the last line came, as a messenger shows it: the time today, the weekday this week, else the date
+ * (with the year when it is not this year). Never "1 m", which reads as a minute and as a month alike.
+ */
+function listTime(iso: string, locale: string, now = new Date()): string {
+    const at = new Date(iso);
+    if (Number.isNaN(at.getTime())) return '';
+    const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const days = Math.round((day(now) - day(at)) / 86400000);
+    if (days <= 0) return at.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+    if (days < 7) return at.toLocaleDateString(locale, { weekday: 'short' });
+    return at.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...(at.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
+}
 
 /** A group's picture: square with round corners, so groups stand apart from people (round) in the list. */
 function GroupAvatar({ group, className = 'size-13' }: { group: { id: number; name: string; avatar: string | null }; className?: string }) {
@@ -365,7 +378,7 @@ function Row({ item, active, locale }: { item: Item; active: boolean; locale: st
                     <span dir="auto" className={`min-w-0 flex-1 truncate text-[0.9375rem] ${bold ? 'font-bold' : 'font-semibold'}`}>
                         {item.name}
                     </span>
-                    {item.at && <span className="text-muted-foreground shrink-0 text-xs">{shortAgo(item.at, locale)}</span>}
+                    {item.at && <span className="text-muted-foreground shrink-0 text-xs">{listTime(item.at, locale)}</span>}
                 </span>
                 <span className="mt-0.5 flex items-center gap-2">
                     <span
