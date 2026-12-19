@@ -43,6 +43,8 @@ export interface SharedData {
     social: string[];
     /** The interface style and the ones members may pick (App\\Support\\Skins). */
     skin: Skin;
+    /** Classic, or Haverim: groups and chats in one list (App\\Support\\UiModes). */
+    ui_mode: 'classic' | 'haverim';
     skins: Skin[];
     [key: string]: unknown;
 }

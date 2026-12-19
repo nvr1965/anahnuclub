@@ -99,7 +99,8 @@ const tileLink =
 export function ClubHeader({ className = '' }: { className?: string }) {
     const t = useT();
     const page = usePage<SharedData>();
-    const { auth, skin } = page.props;
+    const { auth, skin, ui_mode } = page.props;
+    const haverim = ui_mode === 'haverim';
     const flat = skin === 'stream' || skin === 'showcase';
     // Community: a solid blue bar. Forum: name and a wide search, chats and notifications as round buttons, no tiles on wide screens.
     const blue = skin === 'community';
@@ -135,10 +136,22 @@ export function ClubHeader({ className = '' }: { className?: string }) {
                     <Tile icon={tab.icon} label={tab.title} tone={tab.tone} active={page.url.startsWith(tab.match)} badge={tab.badge} />
                 </Link>
             ))}
-            {/* Messages and notifications open a panel under the tile, as on Facebook. */}
-            <MessengerMenu className={tileLink}>
-                <Tile icon={MessageCircle} label={t('Messages')} tone="sky" active={page.url.startsWith('/messages')} badge={counts?.messages ?? 0} />
-            </MessengerMenu>
+            {/* Messages and notifications open a panel under the tile, as on Facebook. In the Haverim mode the tile opens its list of groups and chats. */}
+            {haverim ? (
+                <Link href={route('haverim.index')} title="Haverim" className={tileLink}>
+                    <Tile icon={MessageCircle} label="Haverim" tone="sky" active={page.url.startsWith('/haverim')} badge={counts?.messages ?? 0} />
+                </Link>
+            ) : (
+                <MessengerMenu className={tileLink}>
+                    <Tile
+                        icon={MessageCircle}
+                        label={t('Messages')}
+                        tone="sky"
+                        active={page.url.startsWith('/messages')}
+                        badge={counts?.messages ?? 0}
+                    />
+                </MessengerMenu>
+            )}
             <NotificationBell className={tileLink}>
                 <Tile icon={Bell} label={t('Notifications')} tone="amber" badge={counts?.notifications ?? 0} />
             </NotificationBell>
@@ -219,10 +232,17 @@ export function ClubHeader({ className = '' }: { className?: string }) {
                             >
                                 <House className="size-6" strokeWidth={page.url.startsWith('/feed') ? 2.6 : 2} />
                             </Link>
-                            <MessengerMenu className={`${round} max-sm:hidden`}>
-                                <MessageCircle className="size-6" />
-                                <Badge count={counts?.messages ?? 0} className="-end-1 -top-1" />
-                            </MessengerMenu>
+                            {haverim ? (
+                                <Link href={route('haverim.index')} title="Haverim" aria-label="Haverim" className={`${round} max-sm:hidden`}>
+                                    <MessageCircle className="size-6" />
+                                    <Badge count={counts?.messages ?? 0} className="-end-1 -top-1" />
+                                </Link>
+                            ) : (
+                                <MessengerMenu className={`${round} max-sm:hidden`}>
+                                    <MessageCircle className="size-6" />
+                                    <Badge count={counts?.messages ?? 0} className="-end-1 -top-1" />
+                                </MessengerMenu>
+                            )}
                             <NotificationBell className={`${round} max-sm:hidden`}>
                                 <Bell className="size-6" />
                                 <Badge count={counts?.notifications ?? 0} className="-end-1 -top-1" />

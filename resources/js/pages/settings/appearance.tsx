@@ -9,6 +9,7 @@ import { Head } from '@inertiajs/react';
 
 import AppearanceTabs from '@/components/appearance-tabs';
 import HeadingSmall from '@/components/heading-small';
+import { ModePicker } from '@/components/mode-picker';
 import { SkinPicker } from '@/components/skin-picker';
 import { type BreadcrumbItem } from '@/types';
 
@@ -32,6 +33,13 @@ export default function Appearance() {
                 <div className="space-y-6">
                     <HeadingSmall title={t('Appearance settings')} description={t("Update your account's appearance settings")} />
                     <AppearanceTabs />
+                </div>
+                <div className="space-y-6">
+                    <HeadingSmall
+                        title={t('Interface mode')}
+                        description={t('How the site is arranged. Friends, the feed, groups and messages stay the same, only the layout changes.')}
+                    />
+                    <ModePicker />
                 </div>
                 <div className="space-y-6">
                     <HeadingSmall
