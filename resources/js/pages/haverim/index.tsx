@@ -6,13 +6,14 @@
 
 import { type Message } from '@/components/chat-bubble';
 import { Chat, type ChatConversation } from '@/components/chat-panel';
+import { GroupInvite } from '@/components/group-invite';
 import { PanelMenu, panelMenuItem } from '@/components/notification-bell';
 import { PostComposer } from '@/components/post-composer';
 import { PostList } from '@/components/post-list';
 import { PushPrompt } from '@/components/push-prompt';
+import { ShareMenu } from '@/components/share-menu';
 import { UserAvatar } from '@/components/user-avatar';
 import ClubLayout from '@/layouts/club-layout';
-import { coverStyle, defaultImages } from '@/lib/default-images';
 import { flagUrl } from '@/lib/flags';
 import { useT } from '@/lib/i18n';
 import { onFreshNews } from '@/lib/push';
@@ -30,6 +31,7 @@ import {
     MessagesSquare,
     Search,
     SquarePen,
+    UserPlus,
     X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -434,83 +436,94 @@ function Bridge({ name, languages }: { name: string; languages: { theirs: string
     );
 }
 
+/**
+ * An open group, as a messenger shows it: one slim line on top (no cover, no picture), the name small with its state
+ * under it, and the buttons beside: recommend it to friends, sound, the group's own page. The posts scroll under it.
+ */
 function GroupPane({ group, posts }: { group: OpenGroup; posts: Paginated<Post> }) {
     const t = useT();
+    const { name } = usePage<SharedData>().props;
     const iconButton =
-        'inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold hover:bg-slate-200 dark:bg-neutral-800 dark:hover:bg-neutral-700';
+        'inline-flex size-9 shrink-0 items-center justify-center gap-1.5 rounded-full text-slate-600 outline-none hover:bg-slate-100 sm:w-auto sm:px-3 sm:text-sm sm:font-semibold dark:text-neutral-300 dark:hover:bg-neutral-800';
+    const recommend = t('Recommend to friends');
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 overflow-y-auto">
-                <div className="relative">
-                    <div
-                        className="from-brand to-header-to h-28 bg-gradient-to-br bg-cover bg-center sm:h-32"
-                        style={coverStyle(group.cover, defaultImages.groupCover)}
-                    />
-                    <Link
-                        href={route('haverim.index')}
-                        aria-label={t('Back')}
-                        className="absolute start-3 top-3 flex size-9 items-center justify-center rounded-full bg-black/40 text-white md:hidden"
+            <header className="flex h-14 shrink-0 items-center gap-1 border-b border-slate-200 px-2 sm:px-3 dark:border-neutral-800">
+                <Link
+                    href={route('haverim.index')}
+                    aria-label={t('Back')}
+                    className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-slate-100 md:hidden dark:hover:bg-neutral-800"
+                >
+                    <ArrowLeft className="size-5 rtl:rotate-180" />
+                </Link>
+                <Link href={route('groups.show', group.slug)} className="min-w-0 flex-1 px-1.5">
+                    <h1 dir="auto" className="truncate text-base leading-tight font-semibold">
+                        {group.name}
+                    </h1>
+                    <p className="text-muted-foreground truncate text-xs">
+                        {group.is_member
+                            ? group.approved
+                                ? t('You are in the group')
+                                : t('Waiting for approval')
+                            : group.is_private
+                              ? t('Closed group')
+                              : t('Open group')}
+                    </p>
+                </Link>
+                {!group.is_member && !group.blocked && (
+                    <button
+                        type="button"
+                        onClick={() => router.post(route('groups.join', group.slug), {}, { preserveScroll: true })}
+                        className="bg-brand hover:bg-brand-dark shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold text-white"
                     >
-                        <ArrowLeft className="size-5 rtl:rotate-180" />
-                    </Link>
-                </div>
-                <div className="flex flex-wrap items-end gap-3 border-b border-slate-200 px-4 pb-3 dark:border-neutral-800">
-                    <GroupAvatar group={group} className="-mt-9 size-18 border-4 border-white text-2xl dark:border-neutral-900" />
-                    <div className="min-w-0 flex-1 pb-0.5">
-                        <h1 dir="auto" className="truncate text-xl font-bold">
-                            {group.name}
-                        </h1>
-                        <p className="text-muted-foreground text-[0.8125rem]">
-                            {group.is_member
-                                ? group.approved
-                                    ? t('You are in the group')
-                                    : t('Waiting for approval')
-                                : group.is_private
-                                  ? t('Closed group')
-                                  : t('Open group')}
-                        </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2 pb-0.5">
-                        {!group.is_member && !group.blocked && (
-                            <button
-                                type="button"
-                                onClick={() => router.post(route('groups.join', group.slug), {}, { preserveScroll: true })}
-                                className="bg-brand hover:bg-brand-dark rounded-lg px-4 py-2 text-sm font-semibold text-white"
-                            >
-                                {t('Join')}
-                            </button>
-                        )}
-                        {group.is_member && (
-                            <button
-                                type="button"
-                                aria-pressed={group.muted}
-                                title={group.muted ? t('Sound on') : t('Sound off')}
-                                className={iconButton}
-                                onClick={() => router.post(route('haverim.mute', group.slug), { muted: !group.muted }, { preserveScroll: true })}
-                            >
-                                {group.muted ? <BellOff className="size-4" /> : <Bell className="size-4" />}
-                                <span className="max-sm:hidden">{group.muted ? t('Sound on') : t('Sound off')}</span>
-                            </button>
-                        )}
-                        <Link href={route('groups.show', group.slug)} className={iconButton} title={t('Group page')}>
-                            <ExternalLink className="size-4" />
-                            <span className="max-sm:hidden">{t('Group page')}</span>
-                        </Link>
-                    </div>
-                </div>
-                <div className="space-y-4 bg-slate-50 p-3 sm:p-4 dark:bg-neutral-950">
-                    {group.blocked ? (
-                        <p className="text-muted-foreground rounded-lg bg-white p-4 text-center text-[0.9375rem] dark:bg-neutral-900">
-                            {t('You blocked this group. Its posts are hidden from you.')}
-                        </p>
+                        {t('Join')}
+                    </button>
+                )}
+                {!group.blocked &&
+                    (group.role ? (
+                        <GroupInvite group={group} label={recommend} className={iconButton} />
                     ) : (
-                        <>
-                            {group.is_member && group.approved && <PostComposer groupId={group.id} />}
-                            <PostList posts={posts} />
-                        </>
-                    )}
-                </div>
+                        <ShareMenu
+                            url={route('groups.show', group.slug)}
+                            title={`${group.name} · ${name}`}
+                            label={<span className="max-sm:hidden">{recommend}</span>}
+                            icon={<UserPlus className="size-4" />}
+                            className={iconButton}
+                        />
+                    ))}
+                {group.is_member && (
+                    <button
+                        type="button"
+                        aria-pressed={group.muted}
+                        aria-label={group.muted ? t('Sound on') : t('Sound off')}
+                        title={group.muted ? t('Sound on') : t('Sound off')}
+                        className={`${iconButton} sm:w-9 sm:px-0`}
+                        onClick={() => router.post(route('haverim.mute', group.slug), { muted: !group.muted }, { preserveScroll: true })}
+                    >
+                        {group.muted ? <BellOff className="size-4" /> : <Bell className="size-4" />}
+                    </button>
+                )}
+                <Link
+                    href={route('groups.show', group.slug)}
+                    aria-label={t('Group page')}
+                    title={t('Group page')}
+                    className={`${iconButton} sm:w-9 sm:px-0`}
+                >
+                    <ExternalLink className="size-4" />
+                </Link>
+            </header>
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-slate-50 p-3 sm:p-4 dark:bg-neutral-950">
+                {group.blocked ? (
+                    <p className="text-muted-foreground rounded-lg bg-white p-4 text-center text-[0.9375rem] dark:bg-neutral-900">
+                        {t('You blocked this group. Its posts are hidden from you.')}
+                    </p>
+                ) : (
+                    <>
+                        {group.is_member && group.approved && <PostComposer groupId={group.id} />}
+                        <PostList posts={posts} />
+                    </>
+                )}
             </div>
         </div>
     );

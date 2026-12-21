@@ -72,7 +72,7 @@ export function ShareMenu({
     title: string;
     className?: string;
     /** Instead of "Share", e.g. "Invite friends". */
-    label?: string;
+    label?: ReactNode;
     icon?: ReactNode;
     /** A post of the club: it can also be shared inside it, to one's feed, a group or a friend's profile. */
     post?: { id: number; preview: string };

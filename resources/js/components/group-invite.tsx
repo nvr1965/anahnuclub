@@ -17,9 +17,22 @@ interface Candidate extends Person {
     invited: boolean;
 }
 
-/** "Invite to the group": pick club members (friends first) and send them an invitation. */
-export function GroupInvite({ group }: { group: { slug: string; name: string } }) {
+const buttonStyle =
+    'bg-brand hover:bg-brand-dark inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap text-white';
+
+/** "Invite to the group": pick club members (friends first) and send them an invitation. Haverim calls it "Recommend to friends". */
+export function GroupInvite({
+    group,
+    label,
+    className = buttonStyle,
+}: {
+    group: { slug: string; name: string };
+    /** Instead of "Invite to the group", on the button and over the list. */
+    label?: string;
+    className?: string;
+}) {
     const t = useT();
+    const title = label ?? t('Invite to the group');
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [people, setPeople] = useState<Candidate[] | null>(null);
@@ -56,17 +69,13 @@ export function GroupInvite({ group }: { group: { slug: string; name: string } }
 
     return (
         <>
-            <button
-                type="button"
-                onClick={() => setOpen(true)}
-                className="bg-brand hover:bg-brand-dark inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap text-white"
-            >
-                <UserPlus className="size-4" /> {t('Invite to the group')}
+            <button type="button" onClick={() => setOpen(true)} title={title} className={className}>
+                <UserPlus className="size-4" /> <span className={label ? 'max-sm:hidden' : undefined}>{title}</span>
             </button>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent className="flex max-h-[85dvh] flex-col sm:max-w-lg">
                     <DialogHeader>
-                        <DialogTitle>{t('Invite to the group')}</DialogTitle>
+                        <DialogTitle>{title}</DialogTitle>
                         <DialogDescription>{t('Choose club members. They get an invitation and decide whether to join.')}</DialogDescription>
                     </DialogHeader>
                     <input
