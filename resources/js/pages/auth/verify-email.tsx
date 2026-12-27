@@ -29,7 +29,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
     return (
         <AuthLayout
             title={t('Confirm your email')}
-            description={t('We sent a letter to :email. Open the link in it to finish signing up.', { email: auth.user.email })}
+            description={t('We sent a letter to :email. Open the link in it to finish signing up.', { email: auth.user.email ?? '' })}
         >
             <Head title={t('Email verification')} />
 

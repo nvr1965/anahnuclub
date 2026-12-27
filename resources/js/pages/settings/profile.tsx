@@ -31,18 +31,20 @@ export default function Profile({
     status,
     defaultLocale,
     canDelete,
+    phone,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
     defaultLocale: string | null;
     canDelete: boolean;
+    phone: string | null;
 }) {
     const t = useT();
     const { auth, languages, locale: current } = usePage<SharedData>().props;
 
     const { data, setData, patch, errors, processing, recentlySuccessful } = useForm({
         name: auth.user.name,
-        email: auth.user.email,
+        email: auth.user.email ?? '',
         locale: defaultLocale && languages.some((l) => l.code === defaultLocale) ? defaultLocale : current,
     });
 
@@ -86,12 +88,17 @@ export default function Profile({
                                 className="mt-1 block w-full"
                                 value={data.email}
                                 onChange={(e) => setData('email', e.target.value)}
-                                required
+                                required={!phone}
                                 autoComplete="username"
                                 placeholder={t('Email address')}
                             />
 
                             <InputError className="mt-2" message={errors.email} />
+                            {phone && (
+                                <p className="text-muted-foreground text-sm">
+                                    {t('You sign in with the phone number :phone. An email address is optional.', { phone })}
+                                </p>
+                            )}
                         </div>
 
                         <div className="grid gap-2">
@@ -116,7 +123,7 @@ export default function Profile({
                             <InputError className="mt-2" message={errors.locale} />
                         </div>
 
-                        {mustVerifyEmail && auth.user.email_verified_at === null && (
+                        {mustVerifyEmail && auth.user.email && auth.user.email_verified_at === null && (
                             <div>
                                 <p className="mt-2 text-sm text-neutral-800">
                                     {t('Your email address is unverified.')}

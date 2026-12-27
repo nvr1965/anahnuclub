@@ -103,6 +103,13 @@ return [
         'redirect' => env('APP_URL').'/auth/facebook/callback',
     ],
 
+    // Signing in with a phone number and a code by SMS: Firebase sends and checks the code, the site checks
+    // Google's signature on the answer (App\Support\FirebasePhone). Both values are public (they are in the page).
+    'firebase' => [
+        'api_key' => env('FIREBASE_API_KEY'),
+        'project_id' => env('FIREBASE_PROJECT_ID'),
+    ],
+
     // Video calls. STUN is free and enough for most networks; a TURN relay (Cloudflare, or any other such as metered.ca) helps the rest.
     // Reads a link's page when the site will not answer this server; empty turns it off.
     'link_preview' => [

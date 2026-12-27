@@ -95,14 +95,14 @@ class Badges
     }
 
     /**
-     * The level these numbers reach. Only members who confirmed their email, accepted the rules
+     * The level these numbers reach. Only members who confirmed their email (or phone), accepted the rules
      * and are not blocked rise above a plain member.
      *
      * @param  array{posts: int, comments: int, reactions: int}  $stats
      */
     public static function levelFor(User $user, array $stats, ?array $thresholds = null): int
     {
-        if ($user->blocked || ! $user->email_verified_at || ! $user->rules_accepted_at) {
+        if ($user->blocked || ! $user->hasVerifiedEmail() || ! $user->rules_accepted_at) {
             return 0;
         }
         $have = $stats + ['days' => (int) floor(($user->created_at ?? now())->diffInDays(now(), true))];
@@ -133,7 +133,7 @@ class Badges
     public static function refreshAll(bool $notify = true): void
     {
         $thresholds = self::thresholds();
-        User::query()->whereNotNull('email_verified_at')->orWhere('level', '>', 0)
+        User::query()->whereNotNull('email_verified_at')->orWhereNotNull('phone_verified_at')->orWhere('level', '>', 0)
             ->chunkById(500, function ($users) use ($thresholds, $notify) {
                 $stats = self::stats($users->modelKeys());
                 foreach ($users as $user) {

@@ -11,14 +11,15 @@ import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
 interface SocialService {
-    id: 'google' | 'facebook';
+    id: 'google' | 'facebook' | 'firebase';
+    /** For Firebase, the domain to add to its Authorized domains. */
     redirect: string;
-    fields: { path: string; env: string; secret: boolean; value: string; source: 'admin' | 'env' | null }[];
+    fields: { path: string; env: string; label: string; secret: boolean; value: string; source: 'admin' | 'env' | null }[];
 }
 
-const socialLabels: Record<SocialService['id'], string> = { google: 'Google', facebook: 'Facebook' };
+const socialLabels: Record<SocialService['id'], string> = { google: 'Google', facebook: 'Facebook', firebase: 'Firebase (SMS)' };
 
-/** The Client ID and Client Secret of one service; a value entered here takes the place of the one in .env. */
+/** The keys of one service; a value entered here takes the place of the one in .env. */
 function SocialKeys({ service }: { service: SocialService }) {
     const t = useT();
     const [values, setValues] = useState<Record<string, string>>({});
@@ -40,7 +41,9 @@ function SocialKeys({ service }: { service: SocialService }) {
                 {ready ? <Badge tone="green">{t('The button is on the site')}</Badge> : <Badge tone="gray">{t('Not set up')}</Badge>}
             </div>
             <div className="text-muted-foreground text-xs">
-                {t('Redirect address to enter in the service:')}{' '}
+                {service.id === 'firebase'
+                    ? t('Domain to add in Firebase under Authorized domains:')
+                    : t('Redirect address to enter in the service:')}{' '}
                 <span dir="ltr" className="font-mono break-all select-all">
                     {service.redirect}
                 </span>
@@ -48,7 +51,7 @@ function SocialKeys({ service }: { service: SocialService }) {
             {service.fields.map((f) => (
                 <div key={f.path} className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs">{f.secret ? 'Client Secret' : 'Client ID'}</span>
+                        <span className="font-mono text-xs">{f.label}</span>
                         {f.source === 'admin' && <Badge tone="green">{t('Saved here')}</Badge>}
                         {f.source === 'env' && <Badge tone="gray">{t('From .env')}</Badge>}
                         {f.source === 'admin' && (
@@ -177,7 +180,7 @@ export default function AdminIndex({
             </div>
 
             <div className={`${card} mt-4 space-y-3 p-4 text-sm`}>
-                <div className="font-semibold">{t('Sign in with Google and Facebook')}</div>
+                <div className="font-semibold">{t('Sign in with Google, Facebook and by SMS')}</div>
                 <p className="text-muted-foreground">
                     {t(
                         'Keys can be entered here or written into the .env file on the server. A key entered here is stored encrypted and takes the place of the one in .env.',

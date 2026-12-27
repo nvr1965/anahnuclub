@@ -25,7 +25,7 @@ class NewMember extends Notification implements ShouldQueue
         $this->onQueue('mail');
     }
 
-    /** Tells the team about a member who has just signed up; $via is "email" or the social network's name. */
+    /** Tells the team about a member who has just signed up; $via is "email", "phone" or the social network's name. */
     public static function send(User $user, string $via): void
     {
         $addresses = array_values(array_filter(array_map('trim', explode(',', (string) config('mail.team_address')))));
@@ -46,8 +46,12 @@ class NewMember extends Notification implements ShouldQueue
             ->subject(__('New member: :name', ['name' => $this->user->name]))
             ->line(__('A new member has signed up on :site.', ['site' => config('app.name')]))
             ->line(__('Name: :name', ['name' => $this->user->name]))
-            ->line(__('Email: :email', ['email' => $this->user->email]))
-            ->line(__('Signed up with: :via', ['via' => $this->via === 'email' ? __('email and password') : $this->via]))
+            ->line($this->user->email ? __('Email: :email', ['email' => $this->user->email]) : __('Phone: :phone', ['phone' => (string) $this->user->phone]))
+            ->line(__('Signed up with: :via', ['via' => match ($this->via) {
+                'email' => __('email and password'),
+                'phone' => __('phone number and SMS code'),
+                default => $this->via,
+            }]))
             ->line(__('Language: :locale', ['locale' => $this->user->locale]))
             ->action(__('Open the profile'), route('people.show', $this->user));
     }

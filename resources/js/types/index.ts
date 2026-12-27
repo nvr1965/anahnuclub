@@ -41,6 +41,8 @@ export interface SharedData {
     footer: { pages: { slug: string; title: string }[]; donate: { label: string; url: string }[] };
     /** Sign-in services set up on the server, for guests. */
     social: string[];
+    /** Signing in by SMS is set up (the Firebase keys are in). */
+    phone_login: boolean;
     /** The interface style and the ones members may pick (App\\Support\\Skins). */
     skin: Skin;
     /** Classic, or Haverim: groups and chats in one list (App\\Support\\UiModes). */
@@ -55,7 +57,8 @@ export type Audience = 'public' | 'friends' | 'except' | 'specific' | 'only_me';
 export interface User {
     id: number;
     name: string;
-    email: string;
+    /** Empty for a member who came by SMS and added none. */
+    email: string | null;
     avatar?: string;
     is_admin?: boolean;
     default_audience?: Audience;

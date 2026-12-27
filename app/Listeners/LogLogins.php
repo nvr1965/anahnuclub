@@ -17,7 +17,7 @@ use Illuminate\Events\Dispatcher;
 use Throwable;
 
 /**
- * Writes the login journal: every sign-in (password, Google, Facebook, right after signing up,
+ * Writes the login journal: every sign-in (password, Google, Facebook, SMS code, right after signing up,
  * by the "remember me" cookie once the session is over) and every wrong password.
  * Coming back while still signed in is written by TouchLastSeen.
  * A failure to write never stops the member from signing in.
@@ -58,6 +58,7 @@ class LogLogins
 
         return match (true) {
             $request->routeIs('social.callback') && isset(SocialLoginController::PROVIDERS[$provider]) => $provider,
+            $request->routeIs('phone.login.store', 'phone.register') => 'phone',
             $request->is('register') => 'register',
             $request->is('login') => 'password',
             // Any other page: the session was over and the "remember me" cookie signed the member back in.

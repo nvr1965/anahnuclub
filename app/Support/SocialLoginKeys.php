@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Crypt;
 use Throwable;
 
 /**
- * The Client ID and Client Secret for signing in with Google and Facebook, entered on the admin overview.
+ * The Client ID and Client Secret for signing in with Google and Facebook, and the Firebase web keys for
+ * signing in by SMS, entered on the admin overview.
  * They are stored encrypted with APP_KEY and take the place of the same values from .env;
  * a value removed there falls back to .env again.
  */
@@ -25,6 +26,14 @@ class SocialLoginKeys
     public const FIELDS = [
         'google' => ['services.google.client_id' => 'GOOGLE_CLIENT_ID', 'services.google.client_secret' => 'GOOGLE_CLIENT_SECRET'],
         'facebook' => ['services.facebook.client_id' => 'FACEBOOK_CLIENT_ID', 'services.facebook.client_secret' => 'FACEBOOK_CLIENT_SECRET'],
+        'firebase' => ['services.firebase.api_key' => 'FIREBASE_API_KEY', 'services.firebase.project_id' => 'FIREBASE_PROJECT_ID'],
+    ];
+
+    /** The name of each value as the service's own pages call it. */
+    private const LABELS = [
+        'services.google.client_id' => 'Client ID', 'services.google.client_secret' => 'Client Secret',
+        'services.facebook.client_id' => 'App ID', 'services.facebook.client_secret' => 'App Secret',
+        'services.firebase.api_key' => 'API key', 'services.firebase.project_id' => 'Project ID',
     ];
 
     /** @return array<string, string> config path => value */
@@ -81,7 +90,9 @@ class SocialLoginKeys
     /**
      * Each service with its fields for the admin page. A secret is never sent whole, only its last characters.
      *
-     * @return list<array{id: string, redirect: string, fields: list<array{path: string, env: string, secret: bool, value: string, source: string|null}>}>
+     * For Firebase, "redirect" is the domain to add to its Authorized domains.
+     *
+     * @return list<array{id: string, redirect: string, fields: list<array{path: string, env: string, label: string, secret: bool, value: string, source: string|null}>}>
      */
     public static function describe(): array
     {
@@ -90,7 +101,7 @@ class SocialLoginKeys
 
         return array_map(fn (string $id) => [
             'id' => $id,
-            'redirect' => (string) config("services.$id.redirect"),
+            'redirect' => $id === 'firebase' ? (string) parse_url((string) config('app.url'), PHP_URL_HOST) : (string) config("services.$id.redirect"),
             'fields' => array_map(function (string $path, string $env) use ($saved) {
                 $secret = str_ends_with($env, '_SECRET');
                 $value = (string) config($path);
@@ -98,6 +109,7 @@ class SocialLoginKeys
                 return [
                     'path' => $path,
                     'env' => $env,
+                    'label' => self::LABELS[$path] ?? $env,
                     'secret' => $secret,
                     'value' => $secret && $value !== '' ? '••••'.mb_substr($value, -4) : $value,
                     'source' => isset($saved[$path]) ? 'admin' : ($value !== '' ? 'env' : null),

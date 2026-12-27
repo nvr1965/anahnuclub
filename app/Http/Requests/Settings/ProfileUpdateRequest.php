@@ -27,8 +27,9 @@ class ProfileUpdateRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
 
+            // A member who signs in by SMS may leave it empty.
             'email' => [
-                'required',
+                $this->user()->phone ? 'nullable' : 'required',
                 'string',
                 'lowercase',
                 'email',

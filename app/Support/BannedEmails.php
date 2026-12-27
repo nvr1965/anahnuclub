@@ -13,15 +13,20 @@ use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/** The black list of email addresses: deleted spammers cannot sign up again with the same address. */
+/**
+ * The black list of email addresses and phone numbers: deleted spammers cannot sign up again with the
+ * same address or number. A number is kept in the same column, as +972501234567.
+ */
 class BannedEmails
 {
     public static function add(User $user): void
     {
-        DB::table('banned_emails')->updateOrInsert(
-            ['email' => Str::lower(trim($user->email))],
-            ['name' => $user->name, 'created_at' => now(), 'updated_at' => now()],
-        );
+        foreach (array_filter([Str::lower(trim((string) $user->email)), (string) $user->phone]) as $value) {
+            DB::table('banned_emails')->updateOrInsert(
+                ['email' => $value],
+                ['name' => $user->name, 'created_at' => now(), 'updated_at' => now()],
+            );
+        }
     }
 
     public static function has(string $email): bool
