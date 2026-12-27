@@ -1133,5 +1133,9 @@
     "How the site is arranged. Friends, the feed, groups and messages stay the same, only the layout changes.": "كيف يُرتَّب الموقع. يبقى الأصدقاء والموجز والمجموعات والرسائل كما هي، ويتغير التخطيط فقط.",
     "Back to the social network": "العودة إلى الشبكة الاجتماعية",
     "Switch to Haverim": "الانتقال إلى Haverim",
-    "Recommend to friends": "التوصية للأصدقاء"
+    "Recommend to friends": "التوصية للأصدقاء",
+    "Sign in with Google and Facebook": "تسجيل الدخول عبر Google وFacebook",
+    "The button is on the site": "الزر ظاهر في الموقع",
+    "Not set up": "غير مُعدّ",
+    "Redirect address to enter in the service:": "عنوان إعادة التوجيه الذي يجب إدخاله في الخدمة:"
 }
