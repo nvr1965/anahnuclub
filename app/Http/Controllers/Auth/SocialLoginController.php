@@ -14,6 +14,7 @@ use App\Models\SocialAccount;
 use App\Models\User;
 use App\Notifications\NewMember;
 use App\Support\BannedEmails;
+use App\Support\SocialLoginKeys;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -32,9 +33,11 @@ class SocialLoginController extends Controller
 {
     public const PROVIDERS = ['google' => 'Google', 'facebook' => 'Facebook'];
 
-    /** The services whose keys are set in .env, so their buttons can show. @return list<string> */
+    /** The services whose keys are set (in the admin or in .env), so their buttons can show. @return list<string> */
     public static function enabled(): array
     {
+        SocialLoginKeys::apply();
+
         return array_values(array_filter(
             array_keys(self::PROVIDERS),
             fn (string $p) => config("services.$p.client_id") && config("services.$p.client_secret"),

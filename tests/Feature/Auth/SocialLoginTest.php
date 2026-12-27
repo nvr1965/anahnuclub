@@ -8,6 +8,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Socialite\Facades\Socialite;
@@ -82,5 +83,39 @@ class SocialLoginTest extends TestCase
         $this->remote('g-4', 'bad@example.com');
         $this->get('/auth/google/callback')->assertRedirect('/login');
         $this->assertGuest();
+    }
+
+    public function test_an_administrator_can_enter_the_keys_in_the_admin()
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_admin' => true])->save();
+        $member = User::factory()->create();
+
+        $this->actingAs($member)->put('/admin/social-login/facebook', ['values' => ['services.facebook.client_id' => 'x']])->assertForbidden();
+
+        $this->actingAs($admin)->put('/admin/social-login/facebook', ['values' => [
+            'services.facebook.client_id' => ' fb-id ',
+            'services.facebook.client_secret' => 'fb-secret-1234',
+            'services.google.client_id' => 'not-this-one',
+        ]])->assertRedirect();
+        $this->put('/admin/social-login/github', ['values' => []])->assertNotFound();
+
+        // Stored encrypted, not as plain text.
+        $this->assertStringNotContainsString('fb-secret', (string) Setting::get('social_login_keys'));
+
+        $this->get('/admin')->assertInertia(fn ($page) => $page
+            ->where('social.1.fields.0.value', 'fb-id')
+            ->where('social.1.fields.0.source', 'admin')
+            ->where('social.1.fields.1.value', '••••1234')
+            ->where('social.0.fields.0.value', 'id')
+            ->where('social.0.fields.0.source', 'env'));
+
+        auth()->logout();
+        $this->get('/login')->assertInertia(fn ($page) => $page->where('social', ['google', 'facebook']));
+
+        // Removing a value here goes back to .env, where Facebook has none.
+        $this->actingAs($admin)->put('/admin/social-login/facebook', ['values' => ['services.facebook.client_id' => '']]);
+        auth()->logout();
+        $this->get('/login')->assertInertia(fn ($page) => $page->where('social', ['google']));
     }
 }
