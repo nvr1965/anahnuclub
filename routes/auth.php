@@ -12,6 +12,7 @@ use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\Auth\PhoneLoginController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\SocialLoginController;
 use App\Http\Controllers\Auth\VerifyEmailController;
@@ -39,6 +40,12 @@ Route::middleware('guest')->group(function () {
 
     Route::post('reset-password', [NewPasswordController::class, 'store'])
         ->name('password.store');
+
+    // By SMS: Firebase sends and checks the code on the page; at most 10 tries an hour from one address.
+    Route::get('login/phone', [PhoneLoginController::class, 'create'])->name('phone.login');
+    Route::post('login/phone', [PhoneLoginController::class, 'store'])->middleware('throttle:10,60')->name('phone.login.store');
+    Route::get('login/phone/finish', [PhoneLoginController::class, 'finish'])->name('phone.finish');
+    Route::post('login/phone/finish', [PhoneLoginController::class, 'register'])->middleware('throttle:10,60')->name('phone.register');
 
     Route::get('auth/{provider}/redirect', [SocialLoginController::class, 'redirect'])
         ->name('social.redirect');

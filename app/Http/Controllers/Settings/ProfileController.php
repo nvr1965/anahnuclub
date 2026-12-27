@@ -31,6 +31,8 @@ class ProfileController extends Controller
             // a page prop of the same name replaced it here, so the switcher showed this language instead.
             'defaultLocale' => $request->user()->locale,
             'canDelete' => ! $request->user()->isSuperAdmin(),
+            // The number confirmed by SMS; with it the email is optional.
+            'phone' => $request->user()->phone,
         ]);
     }
 

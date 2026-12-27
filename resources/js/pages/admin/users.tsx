@@ -21,7 +21,9 @@ interface Row {
     id: number;
     name: string;
     username: string | null;
-    email: string;
+    email: string | null;
+    /** Confirmed by SMS, for members who sign in with it. */
+    phone: string | null;
     avatar: string | null;
     blocked: boolean;
     verified: boolean;
@@ -337,7 +339,13 @@ export default function AdminUsers({
                                     </div>
                                     <div className="text-muted-foreground truncate text-xs">
                                         {user.username && <>@{user.username} · </>}
-                                        {user.email} · {t(':count posts', { count: user.posts_count })}
+                                        {user.email && <>{user.email} · </>}
+                                        {user.phone && (
+                                            <>
+                                                <span dir="ltr">{user.phone}</span> ·{' '}
+                                            </>
+                                        )}
+                                        {t(':count posts', { count: user.posts_count })}
                                         {user.country && <> · {countryName(user.country, locale)}</>}
                                         {user.locale && <> · {languages.find((l) => l.code === user.locale)?.native_name ?? user.locale}</>}
                                     </div>

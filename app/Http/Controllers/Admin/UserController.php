@@ -33,10 +33,12 @@ class UserController extends AdminController
             ->when($q !== '', fn (Builder $b) => $b->where(fn (Builder $w) => $w
                 ->where('name', $this->like(), $this->pattern($q))
                 ->orWhere('username', $this->like(), $this->pattern($q))
-                ->orWhere('email', $this->like(), $this->pattern($q))))
+                ->orWhere('email', $this->like(), $this->pattern($q))
+                // A number found however it is typed: 050-123-4567 finds +972501234567 too.
+                ->when(strlen($digits = ltrim(preg_replace('/\D/', '', $q), '0')) >= 5, fn (Builder $p) => $p->orWhere('phone', 'like', '%'.$digits.'%'))))
             ->when($filter === 'blocked', fn (Builder $b) => $b->where('blocked', true))
             ->when($filter === 'admins', fn (Builder $b) => $b->where('is_admin', true))
-            ->when($filter === 'unverified', fn (Builder $b) => $b->whereNull('email_verified_at'))
+            ->when($filter === 'unverified', fn (Builder $b) => $b->unverified())
             ->when($filter === 'banned', fn (Builder $b) => $b->whereRaw('1 = 0'))
             ->when(in_array($badge, Badges::SPECIAL, true), fn (Builder $b) => $b->whereJsonContains('badges', $badge))
             ->when(in_array($badge, Badges::LEVELS, true), fn (Builder $b) => $b->where('level', array_search($badge, Badges::LEVELS, true)))
@@ -67,7 +69,8 @@ class UserController extends AdminController
                 'email' => $u->email,
                 'avatar' => $u->avatar,
                 'blocked' => $u->blocked,
-                'verified' => $u->email_verified_at !== null,
+                'verified' => $u->hasVerifiedEmail(),
+                'phone' => $u->phone,
                 'is_admin' => $u->is_admin,
                 'is_super' => $u->isSuperAdmin(),
                 'posts_count' => $u->posts_count,
@@ -89,7 +92,7 @@ class UserController extends AdminController
             'countries' => User::query()->whereNotNull('country')->where('country', '!=', '')
                 ->distinct()->orderBy('country')->pluck('country'),
             'special_badges' => Badges::SPECIAL,
-            'unverified' => User::whereNull('email_verified_at')->count(),
+            'unverified' => User::unverified()->count(),
             'banned' => $filter === 'banned'
                 ? DB::table('banned_emails')->when($q !== '', fn ($b) => $b->where('email', $this->like(), $this->pattern($q)))->latest('id')->limit(500)->get(['id', 'email', 'name', 'created_at'])
                 : null,
@@ -100,7 +103,7 @@ class UserController extends AdminController
     /** Confirms the email of members whose letter never reached them, so they can come in. */
     public function verify(Request $request): RedirectResponse
     {
-        User::whereIn('id', $this->ids($request))->whereNull('email_verified_at')->update(['email_verified_at' => now()]);
+        User::whereIn('id', $this->ids($request))->unverified()->update(['email_verified_at' => now()]);
 
         return back();
     }
@@ -112,7 +115,7 @@ class UserController extends AdminController
     public function destroy(Request $request): RedirectResponse
     {
         User::whereIn('id', $this->ids($request))->where('is_admin', false)
-            ->where(fn (Builder $b) => $b->whereNull('email_verified_at')->orWhere('blocked', true))
+            ->where(fn (Builder $b) => $b->unverified()->orWhere('blocked', true))
             ->get()->reject->isSuperAdmin()
             ->each(function (User $user) {
                 if ($user->blocked) {

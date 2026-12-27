@@ -16,6 +16,7 @@ export function useLoginMethod() {
         session: t('Return visit'),
         google: 'Google',
         facebook: 'Facebook',
+        phone: t('SMS code'),
     };
 
     return (method: string) => names[method] ?? method;

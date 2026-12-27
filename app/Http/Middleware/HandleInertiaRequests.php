@@ -13,6 +13,7 @@ use App\Models\Language;
 use App\Models\Page;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\FirebasePhone;
 use App\Support\Skins;
 use App\Support\UiModes;
 use App\Translation\InterfaceStrings;
@@ -81,6 +82,8 @@ class HandleInertiaRequests extends Middleware
             ],
             // Sign-in services with keys set, for the buttons on the login and sign-up forms.
             'social' => fn () => $request->user() ? [] : SocialLoginController::enabled(),
+            // Whether signing in by SMS is set up, for the "Phone number" button next to them.
+            'phone_login' => fn () => ! $request->user() && FirebasePhone::webConfig() !== null,
             // Badges in the top bar; the page asks for just these again now and then.
             'counts' => fn () => $request->user() ? self::counts($request->user()) : null,
         ]);

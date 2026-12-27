@@ -17,8 +17,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -64,6 +66,8 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     protected $hidden = [
         'password',
         'remember_token',
+        // Only for the member and the admins, never in a page about them that others see.
+        'phone',
     ];
 
     /**
@@ -75,6 +79,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     {
         return [
             'email_verified_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
             'password' => 'hashed',
             'blocked' => 'boolean',
             'is_admin' => 'boolean',
@@ -97,7 +102,21 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
 
     public function sendEmailVerificationNotification(): void
     {
-        $this->notify(new VerifyEmail);
+        if ($this->email) {
+            $this->notify(new VerifyEmail);
+        }
+    }
+
+    /** A member who came by SMS has confirmed their phone instead, and counts as confirmed (the "verified" middleware). */
+    public function hasVerifiedEmail(): bool
+    {
+        return $this->email_verified_at !== null || $this->phone_verified_at !== null;
+    }
+
+    /** Neither the email nor a phone confirmed: sign-ups that never finished. */
+    public function scopeUnverified(Builder $query): Builder
+    {
+        return $query->whereNull('users.email_verified_at')->whereNull('users.phone_verified_at');
     }
 
     public function socialAccounts(): HasMany
@@ -182,7 +201,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     }
 
     /** When this member was last on the site, as others are told it; never for a club author. */
-    public function seenAt(): ?\Illuminate\Support\Carbon
+    public function seenAt(): ?Carbon
     {
         return $this->isClubAuthor() ? null : $this->last_seen_at;
     }
@@ -228,7 +247,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         $email = config('app.super_admin_email');
 
         return $email
-            ? strcasecmp($this->email, $email) === 0
+            ? strcasecmp((string) $this->email, $email) === 0
             : $this->id === static::firstAdminId();
     }
 
@@ -297,7 +316,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         return DB::table('message_blocks')->where('user_id', $this->id)->where('blocked_id', $other->id)->exists();
     }
 
-    public function feedChannel(): \Illuminate\Database\Eloquent\Relations\HasOne
+    public function feedChannel(): HasOne
     {
         return $this->hasOne(FeedChannel::class);
     }

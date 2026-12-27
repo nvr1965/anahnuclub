@@ -6,7 +6,8 @@
 
 import { useT } from '@/lib/i18n';
 import { type SharedData } from '@/types';
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
+import { Smartphone } from 'lucide-react';
 
 const LABELS: Record<string, string> = { google: 'Google', facebook: 'Facebook' };
 
@@ -38,11 +39,14 @@ function FacebookIcon() {
     );
 }
 
-/** "Continue with Google / Facebook": only the services whose keys are set on the server. */
+const buttonClass =
+    'inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800';
+
+/** "Continue with Google / Facebook / phone number": only the ways whose keys are set on the server. */
 export function SocialLogin({ className = '' }: { className?: string }) {
     const t = useT();
-    const { social } = usePage<SharedData>().props;
-    if (!social?.length) return null;
+    const { social, phone_login } = usePage<SharedData>().props;
+    if (!social?.length && !phone_login) return null;
 
     return (
         <div className={`space-y-3 ${className}`}>
@@ -51,18 +55,22 @@ export function SocialLogin({ className = '' }: { className?: string }) {
                 {t('or')}
                 <span className="h-px flex-1 bg-slate-200 dark:bg-neutral-700" />
             </div>
-            <div className="grid gap-2 sm:auto-cols-fr sm:grid-flow-col">
-                {social.map((provider) => (
-                    <a
-                        key={provider}
-                        href={route('social.redirect', provider)}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
-                    >
-                        {provider === 'google' ? <GoogleIcon /> : <FacebookIcon />}
-                        {t('Continue with :provider', { provider: LABELS[provider] ?? provider })}
-                    </a>
-                ))}
-            </div>
+            {social.length > 0 && (
+                <div className="grid gap-2 sm:auto-cols-fr sm:grid-flow-col">
+                    {social.map((provider) => (
+                        <a key={provider} href={route('social.redirect', provider)} className={buttonClass}>
+                            {provider === 'google' ? <GoogleIcon /> : <FacebookIcon />}
+                            {t('Continue with :provider', { provider: LABELS[provider] ?? provider })}
+                        </a>
+                    ))}
+                </div>
+            )}
+            {phone_login && (
+                <Link href={route('phone.login')} className={`${buttonClass} w-full`}>
+                    <Smartphone className="size-5" aria-hidden="true" />
+                    {t('Continue with phone number')}
+                </Link>
+            )}
         </div>
     );
 }
