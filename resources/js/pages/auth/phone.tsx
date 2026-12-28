@@ -26,6 +26,12 @@ interface FirebaseWebConfig {
     projectId: string;
 }
 
+/**
+ * While signing in by SMS is being tried out, codes go only to Israeli numbers (the same list is set in
+ * Firebase's SMS region policy). Add a country code here, and in Firebase, to open it to more countries.
+ */
+export const PHONE_COUNTRIES = ['IL'];
+
 /** Seconds before the code can be asked for again. */
 const RESEND_AFTER = 60;
 
@@ -56,6 +62,18 @@ function useFirebaseError() {
     };
 }
 
+/** The notice that signing in by phone is still being tried out. */
+export function TestModeNote({ className = '' }: { className?: string }) {
+    const t = useT();
+    return (
+        <p
+            className={`rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-center text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200 ${className}`}
+        >
+            {t('Test mode: signing in by phone number works only for Israeli numbers for now.')}
+        </p>
+    );
+}
+
 /**
  * Signing in by SMS. Firebase is loaded only on this page: it checks that this is not a robot (an invisible
  * reCAPTCHA), sends the code and checks it, and gives back a signed token that the site checks in turn.
@@ -65,7 +83,7 @@ export default function PhoneLogin({ firebase }: { firebase: FirebaseWebConfig }
     const describe = useFirebaseError();
     const { locale, errors } = usePage<SharedData & { errors: Record<string, string> }>().props;
 
-    const [country, setCountry] = useState('IL');
+    const [country, setCountry] = useState(PHONE_COUNTRIES[0]);
     const [number, setNumber] = useState('');
     const [code, setCode] = useState('');
     const [sentTo, setSentTo] = useState<string | null>(null);
@@ -98,6 +116,10 @@ export default function PhoneLogin({ firebase }: { firebase: FirebaseWebConfig }
         const phone = internationalPhone(country, number);
         if (!phone) {
             setError(t('Check the number: it does not look like a phone number.'));
+            return;
+        }
+        if (!PHONE_COUNTRIES.some((c) => phone.startsWith(`+${countryDialCode(c)}`))) {
+            setError(t('For now, codes are sent only to Israeli numbers.'));
             return;
         }
         setBusy(true);
@@ -144,6 +166,7 @@ export default function PhoneLogin({ firebase }: { firebase: FirebaseWebConfig }
     return (
         <AuthLayout title={t('Log in with your phone number')} description={t('We will send you a code by SMS. No password is needed.')}>
             <Head title={t('Log in with your phone number')} />
+            <TestModeNote />
 
             {!sentTo ? (
                 <form
@@ -153,10 +176,12 @@ export default function PhoneLogin({ firebase }: { firebase: FirebaseWebConfig }
                         send();
                     }}
                 >
-                    <div className="grid gap-2">
-                        <Label>{t('Country')}</Label>
-                        <CountryPicker value={country} onChange={setCountry} locale={locale} className={fieldClass} />
-                    </div>
+                    {PHONE_COUNTRIES.length > 1 && (
+                        <div className="grid gap-2">
+                            <Label>{t('Country')}</Label>
+                            <CountryPicker value={country} onChange={setCountry} locale={locale} className={fieldClass} />
+                        </div>
+                    )}
                     <div className="grid gap-2">
                         <Label htmlFor="phone">{t('Phone number')}</Label>
                         <div dir="ltr" className="flex gap-2">

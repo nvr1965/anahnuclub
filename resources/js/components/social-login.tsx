@@ -71,6 +71,7 @@ export function SocialLogin({ className = '' }: { className?: string }) {
                     {t('Continue with phone number')}
                 </Link>
             )}
+            {phone_login && <p className="text-muted-foreground -mt-1 text-center text-xs">{t('Test mode, Israeli numbers only')}</p>}
         </div>
     );
 }

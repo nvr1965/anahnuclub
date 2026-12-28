@@ -1161,5 +1161,8 @@
     "You sign in with the phone number :phone. An email address is optional.": "You sign in with the phone number :phone. An email address is optional.",
     "SMS code": "SMS code",
     "Phone: :phone": "Phone: :phone",
-    "phone number and SMS code": "phone number and SMS code"
+    "phone number and SMS code": "phone number and SMS code",
+    "Test mode: signing in by phone number works only for Israeli numbers for now.": "Test mode: signing in by phone number works only for Israeli numbers for now.",
+    "Test mode, Israeli numbers only": "Test mode, Israeli numbers only",
+    "For now, codes are sent only to Israeli numbers.": "For now, codes are sent only to Israeli numbers."
 }
