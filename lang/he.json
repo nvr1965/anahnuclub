@@ -1161,5 +1161,8 @@
     "You sign in with the phone number :phone. An email address is optional.": "הכניסה שלך היא עם המספר :phone. כתובת אימייל אינה חובה.",
     "SMS code": "קוד SMS",
     "Phone: :phone": "טלפון: :phone",
-    "phone number and SMS code": "מספר טלפון וקוד SMS"
+    "phone number and SMS code": "מספר טלפון וקוד SMS",
+    "Test mode: signing in by phone number works only for Israeli numbers for now.": "מצב ניסיון: כניסה עם מספר טלפון פועלת כרגע רק למספרים ישראליים.",
+    "Test mode, Israeli numbers only": "מצב ניסיון, מספרים ישראליים בלבד",
+    "For now, codes are sent only to Israeli numbers.": "כרגע הקודים נשלחים רק למספרים ישראליים."
 }
